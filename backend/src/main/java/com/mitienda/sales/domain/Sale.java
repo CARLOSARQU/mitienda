@@ -102,6 +102,10 @@ public class Sale {
 		return customerId;
 	}
 
+	public void setCustomerId(Long customerId) {
+		this.customerId = customerId;
+	}
+
 	public AppUser getSoldBy() {
 		return soldBy;
 	}

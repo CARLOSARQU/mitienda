@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.mitienda.sales.domain.PaymentMethod;
+import com.mitienda.sales.domain.PaymentType;
 import com.mitienda.sales.domain.Sale;
 import com.mitienda.sales.domain.SaleItem;
 import com.mitienda.sales.service.SaleService;
@@ -38,7 +39,8 @@ public class SaleController {
 	public SaleResponse createSale(@AuthenticationPrincipal Jwt jwt, @PathVariable long shopId,
 			@Valid @RequestBody SaleBody body) {
 		long userId = Long.parseLong(jwt.getSubject());
-		Sale sale = saleService.create(userId, shopId, body.paymentMethod(), toRequests(body.items()), body.note());
+		Sale sale = saleService.create(userId, shopId, body.paymentType(), body.paymentMethod(), body.customerId(),
+				toRequests(body.items()), body.note());
 		return toResponse(sale);
 	}
 
@@ -51,8 +53,9 @@ public class SaleController {
 		List<ItemResponse> items = sale.getItems().stream()
 				.map(SaleController::toItemResponse)
 				.toList();
-		return new SaleResponse(sale.getId(), sale.getTotal(), sale.getPaymentType().name(),
-				sale.getPaymentMethod().name(), cashSessionId, sale.getCreatedAt(), items);
+		String paymentMethod = (sale.getPaymentMethod() == null) ? null : sale.getPaymentMethod().name();
+		return new SaleResponse(sale.getId(), sale.getTotal(), sale.getPaymentType().name(), paymentMethod,
+				cashSessionId, sale.getCreatedAt(), items);
 	}
 
 	private static ItemResponse toItemResponse(SaleItem item) {
@@ -68,7 +71,8 @@ public class SaleController {
 			BigDecimal subtotal) {
 	}
 
-	public record SaleBody(@NotNull PaymentMethod paymentMethod, @NotEmpty List<@Valid ItemBody> items, String note) {
+	public record SaleBody(PaymentType paymentType, PaymentMethod paymentMethod, Long customerId,
+			@NotEmpty List<@Valid ItemBody> items, String note) {
 	}
 
 	public record ItemBody(@NotNull Long productId, @NotNull @DecimalMin(value = "0.001") BigDecimal quantity) {
