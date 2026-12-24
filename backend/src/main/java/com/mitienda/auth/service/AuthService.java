@@ -1,10 +1,11 @@
 package com.mitienda.auth.service;
 
+import java.util.UUID;
+
 import com.mitienda.auth.domain.AppUser;
 import com.mitienda.auth.repo.AppUserRepository;
 import com.mitienda.shared.PhoneNormalizer;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,15 +19,16 @@ public class AuthService {
 
 	private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid phone or password";
 
-	private static final String DUMMY_PASSWORD_HASH = new BCryptPasswordEncoder().encode("dummy-timing-password");
-
 	private final AppUserRepository appUserRepository;
 
 	private final PasswordEncoder passwordEncoder;
 
+	private final String dummyPasswordHash;
+
 	public AuthService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder) {
 		this.appUserRepository = appUserRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
 	/**
@@ -45,7 +47,7 @@ public class AuthService {
 		String phone = PhoneNormalizer.normalize(rawPhone);
 		AppUser user = appUserRepository.findByPhone(phone).orElse(null);
 		boolean passwordMatches = passwordEncoder.matches(rawPassword == null ? "" : rawPassword,
-				user != null ? user.getPasswordHash() : DUMMY_PASSWORD_HASH);
+				user != null ? user.getPasswordHash() : dummyPasswordHash);
 		if (user == null || !passwordMatches || !user.isActive()) {
 			throw new BadCredentialsException(INVALID_CREDENTIALS_MESSAGE);
 		}

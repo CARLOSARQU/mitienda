@@ -8,7 +8,6 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,7 +44,7 @@ public class SecurityConfig {
 
 	@Bean
 	public JwtEncoder jwtEncoder(@Value("${app.jwt.secret}") String base64Secret) {
-		return new NimbusJwtEncoder(new ImmutableSecret<SecurityContext>(secretKey(base64Secret)));
+		return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(base64Secret)));
 	}
 
 	@Bean
@@ -76,7 +75,7 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
-			CorsConfigurationSource corsConfigurationSource) throws Exception {
+			CorsConfigurationSource corsConfigurationSource) {
 		http
 				.csrf(AbstractHttpConfigurer::disable)
 				.cors(cors -> cors.configurationSource(corsConfigurationSource))
