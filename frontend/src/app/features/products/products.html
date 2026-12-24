@@ -1,0 +1,191 @@
+<section class="products">
+  @if (selectedShopId() === null) {
+    <div class="card empty-card">
+      <p>Elegí una tienda para ver los productos.</p>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <h1 class="title">Productos</h1>
+      @if (isOwner()) {
+        <button class="btn btn-primary" type="button" (click)="openCreate()">Nuevo producto</button>
+      }
+    </div>
+
+    @if (productPanelOpen()) {
+      <form class="card panel" [formGroup]="productForm" (ngSubmit)="submitProduct()" novalidate>
+        <h2 class="panel-title">
+          {{ editingProduct() ? 'Editar producto' : 'Nuevo producto' }}
+        </h2>
+
+        <div class="field">
+          <label for="product-name">Nombre</label>
+          <input id="product-name" type="text" formControlName="name" autocomplete="off" />
+          @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
+            <span class="error-text">Ingresá el nombre del producto.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="product-category">Categoría</label>
+          <input id="product-category" type="text" formControlName="category" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="product-sale-price">Precio de venta</label>
+          <input
+            id="product-sale-price"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            formControlName="salePrice"
+          />
+          @if (productForm.controls.salePrice.touched && productForm.controls.salePrice.invalid) {
+            <span class="error-text">
+              @if (productForm.controls.salePrice.hasError('required')) {
+                Ingresá el precio de venta.
+              } @else if (productForm.controls.salePrice.hasError('min')) {
+                El precio de venta no puede ser negativo.
+              } @else {
+                El precio de venta admite hasta dos decimales.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="product-cost-price">Precio de costo</label>
+          <input
+            id="product-cost-price"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            formControlName="costPrice"
+          />
+          @if (productForm.controls.costPrice.touched && productForm.controls.costPrice.invalid) {
+            <span class="error-text">
+              @if (productForm.controls.costPrice.hasError('min')) {
+                El precio de costo no puede ser negativo.
+              } @else {
+                El precio de costo admite hasta dos decimales.
+              }
+            </span>
+          }
+        </div>
+
+        @if (editingProduct()) {
+          <label class="checkbox-field" for="product-active">
+            <input id="product-active" type="checkbox" formControlName="active" />
+            <span>Activo</span>
+          </label>
+        }
+
+        @if (productError()) {
+          <p class="error-text" role="alert">{{ productError() }}</p>
+        }
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="savingProduct()">
+            {{ savingProduct() ? 'Guardando...' : 'Guardar' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="closeProductPanel()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (stockTarget(); as target) {
+      <form class="card panel" [formGroup]="movementForm" (ngSubmit)="submitMovement()" novalidate>
+        <h2 class="panel-title">Movimiento de stock: {{ target.name }}</h2>
+
+        <div class="field">
+          <label for="movement-type">Tipo</label>
+          <select id="movement-type" formControlName="movementType" (change)="clearMovementError()">
+            <option value="INITIAL">Inicial</option>
+            <option value="PURCHASE">Compra</option>
+            <option value="ADJUSTMENT">Ajuste</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="movement-quantity">Cantidad</label>
+          <input
+            id="movement-quantity"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            formControlName="quantity"
+            (input)="clearMovementError()"
+          />
+          <span class="hint">Para Ajuste podés usar una cantidad negativa</span>
+        </div>
+
+        <div class="field">
+          <label for="movement-note">Nota</label>
+          <input id="movement-note" type="text" formControlName="note" autocomplete="off" />
+        </div>
+
+        @if (movementError()) {
+          <p class="error-text" role="alert">{{ movementError() }}</p>
+        }
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="savingMovement()">
+            {{ savingMovement() ? 'Registrando...' : 'Registrar movimiento' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="closeStockPanel()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (loading()) {
+      <div class="card">
+        <p class="muted">Cargando productos...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+      </div>
+    } @else if (products().length === 0) {
+      <div class="card empty-card">
+        <p>Todavía no hay productos cargados.</p>
+        @if (isOwner()) {
+          <p class="muted">Usá «Nuevo producto» para crear el primero.</p>
+        }
+      </div>
+    } @else {
+      <ul class="product-list">
+        @for (product of products(); track product.id) {
+          <li class="card product-card">
+            <div class="product-header">
+              <h2 class="product-name">{{ product.name }}</h2>
+              @if (!product.active) {
+                <span class="chip">Archivado</span>
+              }
+            </div>
+            @if (product.category) {
+              <p class="muted">{{ product.category }}</p>
+            }
+            <p class="detail">Precio: {{ product.salePrice | soles }}</p>
+            @if (isOwner() && product.costPrice !== null) {
+              <p class="detail">Costo: {{ product.costPrice | soles }}</p>
+            }
+            <p class="detail">Stock: {{ balanceFor(product.id) ?? '—' }}</p>
+            @if (isOwner()) {
+              <div class="product-actions">
+                <button class="btn btn-ghost" type="button" (click)="openEdit(product)">
+                  Editar
+                </button>
+                <button class="btn btn-ghost" type="button" (click)="openStock(product)">
+                  Stock
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
