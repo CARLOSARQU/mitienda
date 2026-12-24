@@ -1,0 +1,321 @@
+<section class="sell">
+  @if (selectedShopId() === null) {
+    <div class="card empty-card">
+      <p>Elegí una tienda para empezar.</p>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <h1 class="title">Vender</h1>
+    </div>
+
+    @if (loading()) {
+      <div class="card">
+        <p class="muted">Cargando tienda...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+      </div>
+    } @else {
+      @if (lastSale(); as sale) {
+        <div class="card success-card" role="status">
+          <p class="success-text">
+            Venta registrada: {{ sale.total | soles }} (venta #{{ sale.id }})
+          </p>
+        </div>
+      }
+
+      @if (usesCashDrawer()) {
+        <section class="card panel cash-panel" aria-label="Caja">
+          <h2 class="panel-title">Caja</h2>
+
+          @if (cashSession(); as session) {
+            <p class="status-line"><span class="chip">Caja abierta</span></p>
+            <p class="detail">Monto de apertura: {{ session.openingAmount | soles }}</p>
+
+            <form
+              class="cash-form"
+              [formGroup]="closeCashForm"
+              (ngSubmit)="submitCloseSession()"
+              novalidate
+            >
+              <div class="field">
+                <label for="counted-amount">Monto contado</label>
+                <input
+                  id="counted-amount"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="0.01"
+                  formControlName="countedAmount"
+                />
+                @if (
+                  closeCashForm.controls.countedAmount.touched &&
+                  closeCashForm.controls.countedAmount.invalid
+                ) {
+                  <span class="error-text">
+                    Ingresá un monto contado válido (mayor o igual a 0).
+                  </span>
+                }
+              </div>
+
+              @if (closeError()) {
+                <p class="error-text" role="alert">{{ closeError() }}</p>
+              }
+
+              <button class="btn btn-primary" type="submit" [disabled]="closing()">
+                Cerrar caja
+              </button>
+            </form>
+          } @else {
+            <p class="status-line"><span class="chip">Caja cerrada</span></p>
+
+            @if (closeResult(); as result) {
+              <div class="close-summary">
+                <p class="detail">Monto esperado: {{ result.expectedAmount | soles }}</p>
+                <p class="detail">Monto contado: {{ result.countedAmount | soles }}</p>
+                <p class="detail">Diferencia: {{ result.difference | soles }}</p>
+              </div>
+            }
+
+            <form
+              class="cash-form"
+              [formGroup]="openCashForm"
+              (ngSubmit)="submitOpenSession()"
+              novalidate
+            >
+              <div class="field">
+                <label for="opening-amount">Monto de apertura</label>
+                <input
+                  id="opening-amount"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="0.01"
+                  formControlName="openingAmount"
+                />
+                @if (
+                  openCashForm.controls.openingAmount.touched &&
+                  openCashForm.controls.openingAmount.invalid
+                ) {
+                  <span class="error-text">
+                    Ingresá un monto de apertura válido (mayor o igual a 0).
+                  </span>
+                }
+              </div>
+
+              @if (openError()) {
+                <p class="error-text" role="alert">{{ openError() }}</p>
+              }
+
+              <button class="btn btn-primary" type="submit" [disabled]="opening()">
+                Abrir caja
+              </button>
+            </form>
+          }
+        </section>
+      }
+
+      @if (scannerOpen()) {
+        <app-barcode-scanner (detected)="onBarcodeDetected($event)" (closed)="closeScanner()" />
+      }
+
+      <section class="card panel">
+        <h2 class="panel-title">Agregar productos</h2>
+
+        <form class="barcode-form" [formGroup]="scanForm" (ngSubmit)="processBarcode()" novalidate>
+          <div class="field">
+            <label for="sell-barcode">Código de barras</label>
+            <div class="barcode-row">
+              <input
+                id="sell-barcode"
+                class="barcode-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                formControlName="barcode"
+                (input)="clearBarcodeHint()"
+                (keydown.enter)="onBarcodeEnter($event)"
+              />
+              <div class="barcode-actions">
+                <button class="btn btn-ghost" type="button" (click)="openScanner()">
+                  Escanear
+                </button>
+              </div>
+            </div>
+            @if (barcodeHint()) {
+              <span class="hint" role="status">{{ barcodeHint() }}</span>
+            }
+          </div>
+        </form>
+
+        <div class="field">
+          <label for="sell-product-search">Buscar producto</label>
+          <input
+            id="sell-product-search"
+            type="text"
+            autocomplete="off"
+            [value]="productSearch()"
+            (input)="onProductSearchInput($event)"
+          />
+        </div>
+
+        @if (activeProducts().length === 0) {
+          <p class="muted">No hay productos activos en esta tienda.</p>
+        } @else if (filteredProducts().length === 0) {
+          <p class="muted">No hay productos que coincidan con la búsqueda.</p>
+        } @else {
+          <div class="product-grid">
+            @for (product of filteredProducts(); track product.id) {
+              <button class="product-option" type="button" (click)="addToCart(product)">
+                <span class="product-option-name">{{ product.name }}</span>
+                <span class="product-option-price">{{ product.salePrice | soles }}</span>
+              </button>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="card panel">
+        <h2 class="panel-title">Carrito</h2>
+
+        @if (cart().length === 0) {
+          <p class="muted">Agregá productos al carrito.</p>
+        } @else {
+          <ul class="cart-list">
+            @for (item of cart(); track item.product.id) {
+              <li class="cart-item">
+                <div class="cart-item-header">
+                  <h3 class="cart-item-name">{{ item.product.name }}</h3>
+                  <button
+                    class="btn btn-ghost btn-small"
+                    type="button"
+                    (click)="removeFromCart(item.product.id)"
+                  >
+                    Quitar
+                  </button>
+                </div>
+                <p class="muted">Precio unitario: {{ item.product.salePrice | soles }}</p>
+                <div class="quantity-row">
+                  <button
+                    class="btn btn-ghost quantity-btn"
+                    type="button"
+                    aria-label="Restar unidad"
+                    (click)="decrementQuantity(item.product.id)"
+                  >
+                    −
+                  </button>
+                  <input
+                    class="quantity-input"
+                    type="number"
+                    inputmode="decimal"
+                    min="0.01"
+                    step="any"
+                    [value]="quantityValue(item)"
+                    [attr.aria-label]="'Cantidad de ' + item.product.name"
+                    (input)="onQuantityInput(item.product.id, $event)"
+                  />
+                  <button
+                    class="btn btn-ghost quantity-btn"
+                    type="button"
+                    aria-label="Sumar unidad"
+                    (click)="incrementQuantity(item.product.id)"
+                  >
+                    +
+                  </button>
+                </div>
+                <p class="detail">Subtotal: {{ subtotalFor(item) | soles }}</p>
+              </li>
+            }
+          </ul>
+
+          @if (hasInvalidQuantity()) {
+            <p class="error-text" role="alert">
+              Revisá las cantidades del carrito: deben ser mayores a 0.
+            </p>
+          }
+
+          <p class="cart-total">Total: {{ total() | soles }}</p>
+        }
+      </section>
+
+      <section class="card panel">
+        <h2 class="panel-title">Pago</h2>
+
+        <div class="payment-type-group" role="radiogroup" aria-label="Tipo de venta">
+          <label class="radio-chip">
+            <input
+              type="radio"
+              name="payment-type"
+              value="CASH"
+              [checked]="paymentType() === 'CASH'"
+              (change)="setPaymentType('CASH')"
+            />
+            <span>Contado</span>
+          </label>
+          <label class="radio-chip">
+            <input
+              type="radio"
+              name="payment-type"
+              value="CREDIT"
+              [checked]="paymentType() === 'CREDIT'"
+              (change)="setPaymentType('CREDIT')"
+            />
+            <span>Fiado</span>
+          </label>
+        </div>
+
+        @if (paymentType() === 'CASH') {
+          <div class="field">
+            <label for="payment-method">Método de pago</label>
+            <select
+              id="payment-method"
+              [value]="paymentMethod()"
+              (change)="onPaymentMethodChange($event)"
+            >
+              <option value="CASH">Efectivo</option>
+              <option value="YAPE">Yape</option>
+              <option value="PLIN">Plin</option>
+              <option value="OTHER">Otro</option>
+            </select>
+          </div>
+        } @else {
+          <div class="field">
+            <label for="credit-customer">Cliente</label>
+            @if (activeCustomers().length === 0) {
+              <p class="hint">No hay clientes activos registrados.</p>
+            } @else {
+              <select
+                id="credit-customer"
+                [value]="customerId() ?? ''"
+                (change)="onCustomerChange($event)"
+              >
+                <option value="">Seleccioná un cliente</option>
+                @for (customer of activeCustomers(); track customer.id) {
+                  <option [value]="customer.id">{{ customer.name }}</option>
+                }
+              </select>
+            }
+          </div>
+        }
+
+        @if (requiresOpenCashSession()) {
+          <p class="hint" role="status">Abrí la caja para vender al contado.</p>
+        }
+
+        @if (saleError()) {
+          <p class="error-text" role="alert">{{ saleError() }}</p>
+        }
+
+        <button
+          class="btn btn-primary"
+          type="button"
+          [disabled]="!canSubmit()"
+          (click)="submitSale()"
+        >
+          Registrar venta
+        </button>
+      </section>
+    }
+  }
+</section>

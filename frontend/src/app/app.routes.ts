@@ -6,6 +6,7 @@ import { Home } from './features/home/home';
 import { Login } from './features/login/login';
 import { MasterCatalog } from './features/master-catalog/master-catalog';
 import { Products } from './features/products/products';
+import { Sell } from './features/sell/sell';
 import { Shell } from './features/shell/shell';
 
 export const routes: Routes = [
@@ -16,6 +17,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', component: Home },
+      { path: 'sell', component: Sell },
       { path: 'products', component: Products },
       {
         path: 'admin/catalog',
