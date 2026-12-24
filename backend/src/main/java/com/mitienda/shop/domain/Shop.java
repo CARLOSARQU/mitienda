@@ -44,6 +44,20 @@ public class Shop {
 	protected Shop() {
 	}
 
+	/**
+	 * Creates a new active shop.
+	 * @param name the shop name
+	 * @param usesCashDrawer whether the shop uses a cash drawer
+	 */
+	public Shop(String name, boolean usesCashDrawer) {
+		Instant now = Instant.now();
+		this.name = name;
+		this.usesCashDrawer = usesCashDrawer;
+		this.active = true;
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
 	public Long getId() {
 		return id;
 	}

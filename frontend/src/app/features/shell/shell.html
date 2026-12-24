@@ -5,41 +5,46 @@
       <div class="session">
         @if (user(); as currentUser) {
           <span class="user-phone">{{ currentUser.phone }}</span>
+          @if (currentUser.superadmin) {
+            <span class="chip">Superadmin</span>
+          }
         }
         <button class="btn btn-ghost" type="button" (click)="logout()">Salir</button>
       </div>
     </div>
   </header>
 
-  <section class="shell-context" aria-label="Tienda seleccionada">
-    <div class="shell-context-inner">
-      @if (memberships().length > 0) {
-        <div class="shop-selector">
-          <label class="shop-label" for="shop-select">Tienda</label>
-          <select
-            id="shop-select"
-            class="shop-select"
-            [value]="selectedShopId()"
-            (change)="onShopChange($event)"
-          >
-            @for (membership of memberships(); track membership.shopId) {
-              <option
-                [value]="membership.shopId"
-                [selected]="membership.shopId === selectedShopId()"
-              >
-                {{ membership.shopName }}
-              </option>
+  @if (user() !== null && !isSuperadmin()) {
+    <section class="shell-context" aria-label="Tienda seleccionada">
+      <div class="shell-context-inner">
+        @if (memberships().length > 0) {
+          <div class="shop-selector">
+            <label class="shop-label" for="shop-select">Tienda</label>
+            <select
+              id="shop-select"
+              class="shop-select"
+              [value]="selectedShopId()"
+              (change)="onShopChange($event)"
+            >
+              @for (membership of memberships(); track membership.shopId) {
+                <option
+                  [value]="membership.shopId"
+                  [selected]="membership.shopId === selectedShopId()"
+                >
+                  {{ membership.shopName }}
+                </option>
+              }
+            </select>
+            @if (selectedMembership(); as membership) {
+              <span class="chip">{{ roleLabel(membership.role) }}</span>
             }
-          </select>
-          @if (selectedMembership(); as membership) {
-            <span class="chip">{{ roleLabel(membership.role) }}</span>
-          }
-        </div>
-      } @else {
-        <p class="empty-state">Tu usuario todavía no está asignado a ninguna tienda.</p>
-      }
-    </div>
-  </section>
+          </div>
+        } @else {
+          <p class="empty-state">Tu usuario todavía no está asignado a ninguna tienda.</p>
+        }
+      </div>
+    </section>
+  }
 
   <nav class="shell-nav" aria-label="Navegación principal">
     <div class="shell-nav-inner">
@@ -51,11 +56,15 @@
       >
         Inicio
       </a>
-      <a class="nav-link" routerLink="/products" routerLinkActive="active">Productos</a>
-      @if (user()?.superadmin === true) {
-        <a class="nav-link" routerLink="/admin/catalog" routerLinkActive="active"
-          >Catálogo maestro</a
-        >
+      @if (user() !== null) {
+        @if (isSuperadmin()) {
+          <a class="nav-link" routerLink="/admin/catalog" routerLinkActive="active"
+            >Catálogo maestro</a
+          >
+          <a class="nav-link" routerLink="/admin/shops" routerLinkActive="active">Tiendas</a>
+        } @else {
+          <a class="nav-link" routerLink="/products" routerLinkActive="active">Productos</a>
+        }
       }
     </div>
   </nav>

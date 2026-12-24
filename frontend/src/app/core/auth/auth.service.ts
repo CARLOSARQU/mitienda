@@ -23,7 +23,11 @@ export class AuthService {
 
   private readonly tokenSignal = signal<string | null>(localStorage.getItem(TOKEN_STORAGE_KEY));
 
+  private readonly userSignal = signal<User | null>(null);
+
   readonly isAuthenticated = computed(() => this.tokenSignal() !== null);
+
+  readonly currentUser = this.userSignal.asReadonly();
 
   login(phone: string, password: string): Observable<void> {
     return this.http
@@ -35,7 +39,9 @@ export class AuthService {
   }
 
   me(): Observable<User> {
-    return this.http.get<User>(`${environment.apiUrl}/api/v1/me`);
+    return this.http
+      .get<User>(`${environment.apiUrl}/api/v1/me`)
+      .pipe(tap((user) => this.userSignal.set(user)));
   }
 
   getToken(): string | null {
@@ -44,6 +50,7 @@ export class AuthService {
 
   logout(): void {
     this.tokenSignal.set(null);
+    this.userSignal.set(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
   }
 

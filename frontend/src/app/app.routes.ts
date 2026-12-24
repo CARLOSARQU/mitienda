@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { superadminGuard } from './core/auth/superadmin.guard';
+import { AdminShops } from './features/admin-shops/admin-shops';
 import { Home } from './features/home/home';
 import { Login } from './features/login/login';
 import { MasterCatalog } from './features/master-catalog/master-catalog';
@@ -19,6 +20,11 @@ export const routes: Routes = [
       {
         path: 'admin/catalog',
         component: MasterCatalog,
+        canActivate: [superadminGuard],
+      },
+      {
+        path: 'admin/shops',
+        component: AdminShops,
         canActivate: [superadminGuard],
       },
     ],

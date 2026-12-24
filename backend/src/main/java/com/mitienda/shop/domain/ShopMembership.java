@@ -44,6 +44,19 @@ public class ShopMembership {
 	protected ShopMembership() {
 	}
 
+	/**
+	 * Creates a new membership.
+	 * @param shop the shop
+	 * @param user the user
+	 * @param role the role held in the shop
+	 */
+	public ShopMembership(Shop shop, AppUser user, Role role) {
+		this.shop = shop;
+		this.user = user;
+		this.role = role;
+		this.createdAt = Instant.now();
+	}
+
 	public Long getId() {
 		return id;
 	}

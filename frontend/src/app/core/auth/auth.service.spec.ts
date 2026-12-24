@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { AuthService, LoginResponse } from './auth.service';
+import { AuthService, LoginResponse, User } from './auth.service';
 
 describe('AuthService', () => {
   let httpMock: HttpTestingController;
@@ -57,6 +57,28 @@ describe('AuthService', () => {
     expect(service.getToken()).toBeNull();
     expect(localStorage.getItem('mitienda.token')).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('tracks the current user from me() and clears it on logout', () => {
+    localStorage.setItem('mitienda.token', 'token-123');
+    const service = TestBed.inject(AuthService);
+    expect(service.currentUser()).toBeNull();
+
+    let received: User | undefined;
+    service.me().subscribe((user) => {
+      received = user;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/me`);
+    expect(request.request.method).toBe('GET');
+    const user: User = { id: 1, phone: '+51987654321', superadmin: true };
+    request.flush(user);
+
+    expect(received).toEqual(user);
+    expect(service.currentUser()).toEqual(user);
+
+    service.logout();
+    expect(service.currentUser()).toBeNull();
   });
 
   it('keeps the session unauthenticated when login fails with 401', () => {

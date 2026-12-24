@@ -1,24 +1,35 @@
 <section class="home">
-  @if (selectedShopId() === null) {
-    <div class="card empty-card">
-      <p>Elegí una tienda para empezar.</p>
-    </div>
-  } @else if (loading()) {
-    <div class="card">
-      <p class="muted">Cargando tienda...</p>
-    </div>
-  } @else if (error()) {
-    <div class="card">
-      <p class="error-text" role="alert">{{ error() }}</p>
-    </div>
-  } @else if (shop(); as currentShop) {
-    <article class="card shop-card">
-      <h1 class="shop-name">{{ currentShop.name }}</h1>
-      <p class="detail"><strong>Dirección:</strong> {{ currentShop.address }}</p>
-      <p class="detail"><strong>Teléfono:</strong> {{ currentShop.phone }}</p>
-      <p class="detail">
-        <strong>Caja:</strong> {{ currentShop.usesCashDrawer ? 'Sí' : 'No' }}
-      </p>
+  @if (isSuperadmin()) {
+    <article class="card superadmin-card">
+      <h1 class="shop-name">Panel superadmin</h1>
+      <p class="muted">Administrá el catálogo maestro y las tiendas con sus dueños.</p>
+      <div class="admin-links">
+        <a class="btn btn-primary" routerLink="/admin/catalog">Catálogo maestro</a>
+        <a class="btn btn-ghost" routerLink="/admin/shops">Tiendas</a>
+      </div>
     </article>
+  } @else if (currentUser() !== null) {
+    @if (selectedShopId() === null) {
+      <div class="card empty-card">
+        <p>Elegí una tienda para empezar.</p>
+      </div>
+    } @else if (loading()) {
+      <div class="card">
+        <p class="muted">Cargando tienda...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+      </div>
+    } @else if (shop(); as currentShop) {
+      <article class="card shop-card">
+        <h1 class="shop-name">{{ currentShop.name }}</h1>
+        <p class="detail"><strong>Dirección:</strong> {{ currentShop.address }}</p>
+        <p class="detail"><strong>Teléfono:</strong> {{ currentShop.phone }}</p>
+        <p class="detail">
+          <strong>Caja:</strong> {{ currentShop.usesCashDrawer ? 'Sí' : 'No' }}
+        </p>
+      </article>
+    }
   }
 </section>

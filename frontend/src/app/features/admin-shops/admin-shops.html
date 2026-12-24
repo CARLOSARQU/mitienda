@@ -1,0 +1,146 @@
+<section class="admin-shops">
+  <div class="toolbar">
+    <h1 class="title">Tiendas</h1>
+    <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nueva tienda</button>
+  </div>
+
+  @if (panelOpen()) {
+    <form class="card panel" [formGroup]="shopForm" (ngSubmit)="submit()" novalidate>
+      <h2 class="panel-title">Nueva tienda</h2>
+
+      <div class="field">
+        <label for="shop-name">Nombre de la tienda</label>
+        <input id="shop-name" type="text" formControlName="name" autocomplete="off" />
+        @if (shopForm.controls.name.touched && shopForm.controls.name.invalid) {
+          <span class="error-text">Ingresá el nombre de la tienda.</span>
+        }
+      </div>
+
+      <label class="checkbox-field" for="shop-uses-cash-drawer">
+        <input id="shop-uses-cash-drawer" type="checkbox" formControlName="usesCashDrawer" />
+        <span>Usa caja</span>
+      </label>
+
+      <h3 class="section-title">Dueño de la tienda</h3>
+
+      <div class="owner-fields" formGroupName="owner">
+        <div class="field">
+          <label for="owner-phone">Teléfono</label>
+          <input
+            id="owner-phone"
+            type="text"
+            inputmode="tel"
+            autocomplete="off"
+            formControlName="phone"
+          />
+          @if (
+            shopForm.controls.owner.controls.phone.touched &&
+            shopForm.controls.owner.controls.phone.invalid
+          ) {
+            <span class="error-text">Ingresá el teléfono del dueño.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="owner-full-name">Nombre completo</label>
+          <input id="owner-full-name" type="text" formControlName="fullName" autocomplete="off" />
+          @if (
+            shopForm.controls.owner.controls.fullName.touched &&
+            shopForm.controls.owner.controls.fullName.invalid
+          ) {
+            <span class="error-text">Ingresá el nombre completo del dueño.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="owner-email">Email</label>
+          <input id="owner-email" type="email" formControlName="email" autocomplete="off" />
+          @if (
+            shopForm.controls.owner.controls.email.touched &&
+            shopForm.controls.owner.controls.email.invalid
+          ) {
+            <span class="error-text">Ingresá un email válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="owner-password">Contraseña inicial</label>
+          <input
+            id="owner-password"
+            type="password"
+            autocomplete="new-password"
+            formControlName="password"
+          />
+          @if (
+            shopForm.controls.owner.controls.password.touched &&
+            shopForm.controls.owner.controls.password.invalid
+          ) {
+            <span class="error-text">
+              @if (shopForm.controls.owner.controls.password.hasError('required')) {
+                Ingresá una contraseña inicial.
+              } @else {
+                La contraseña debe tener al menos 8 caracteres.
+              }
+            </span>
+          }
+        </div>
+      </div>
+
+      @if (formError()) {
+        <p class="error-text" role="alert">{{ formError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Guardando...' : 'Guardar' }}
+        </button>
+        <button class="btn btn-ghost" type="button" (click)="closePanel()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <div class="card">
+      <p class="muted">Cargando tiendas...</p>
+    </div>
+  } @else if (error()) {
+    <div class="card error-card">
+      <p class="error-text" role="alert">{{ error() }}</p>
+      <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
+    </div>
+  } @else if (shops().length === 0) {
+    <div class="card empty-card">
+      <p>Todavía no hay tiendas.</p>
+      <p class="muted">Usá «Nueva tienda» para crear la primera.</p>
+    </div>
+  } @else {
+    <ul class="shops-list">
+      @for (shop of shops(); track shop.id) {
+        <li class="card shop-card">
+          <div class="shop-header">
+            <h2 class="shop-name">{{ shop.name }}</h2>
+            <div class="shop-chips">
+              @if (shop.usesCashDrawer) {
+                <span class="chip">Caja</span>
+              }
+              @if (shop.active) {
+                <span class="chip">Activa</span>
+              } @else {
+                <span class="chip">Inactiva</span>
+              }
+            </div>
+          </div>
+          @if (shop.owners.length === 0) {
+            <p class="muted">Sin dueño</p>
+          } @else {
+            <ul class="owners-list">
+              @for (owner of shop.owners; track owner.id) {
+                <li class="detail">{{ owner.fullName }} · {{ owner.phone }}</li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

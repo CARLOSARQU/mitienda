@@ -1,7 +1,7 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, User } from '../../core/auth/auth.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { ShopContextService, ShopRole } from '../../core/shop/shop-context.service';
 
 @Component({
@@ -16,7 +16,8 @@ export class Shell implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly user = signal<User | null>(null);
+  readonly user = this.auth.currentUser;
+  readonly isSuperadmin = computed(() => this.user()?.superadmin === true);
   readonly memberships = this.shopContext.memberships;
   readonly selectedShopId = this.shopContext.selectedShopId;
   readonly selectedMembership = this.shopContext.selectedMembership;
@@ -26,8 +27,7 @@ export class Shell implements OnInit {
       .me()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (user) => this.user.set(user),
-        error: () => this.user.set(null),
+        error: () => undefined,
       });
 
     this.shopContext

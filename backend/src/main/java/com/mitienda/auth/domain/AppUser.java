@@ -47,6 +47,25 @@ public class AppUser {
 	protected AppUser() {
 	}
 
+	/**
+	 * Creates a new active, non-superadmin user.
+	 * @param phone the normalized phone number
+	 * @param email the email address, or {@code null}
+	 * @param fullName the user's full name
+	 * @param passwordHash the encoded password
+	 */
+	public AppUser(String phone, String email, String fullName, String passwordHash) {
+		Instant now = Instant.now();
+		this.phone = phone;
+		this.email = email;
+		this.fullName = fullName;
+		this.passwordHash = passwordHash;
+		this.superadmin = false;
+		this.active = true;
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
 	public Long getId() {
 		return id;
 	}

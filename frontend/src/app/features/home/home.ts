@@ -1,33 +1,44 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, of, switchMap } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { combineLatest, catchError, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/auth/auth.service';
 import { Shop, ShopContextService } from '../../core/shop/shop-context.service';
 
 @Component({
   selector: 'app-home',
+  imports: [RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
 export class Home {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly shopContext = inject(ShopContextService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly selectedShopId = this.shopContext.selectedShopId;
+  readonly currentUser = this.auth.currentUser;
+  readonly isSuperadmin = computed(() => this.currentUser()?.superadmin === true);
   readonly shop = signal<Shop | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
   constructor() {
-    toObservable(this.selectedShopId)
+    this.auth
+      .me()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => undefined });
+
+    combineLatest([toObservable(this.selectedShopId), toObservable(this.isSuperadmin)])
       .pipe(
-        switchMap((shopId) => {
+        switchMap(([shopId, superadmin]) => {
           this.error.set(null);
           this.shop.set(null);
 
-          if (shopId === null) {
+          if (superadmin || shopId === null) {
             this.loading.set(false);
             return of(null);
           }
