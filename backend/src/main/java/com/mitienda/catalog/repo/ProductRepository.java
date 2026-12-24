@@ -12,4 +12,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
 	Optional<Product> findByIdAndShop_Id(Long id, Long shopId);
 
+	boolean existsByShop_IdAndBarcode(Long shopId, String barcode);
+
+	boolean existsByShop_IdAndBarcodeAndIdNot(Long shopId, String barcode, Long id);
+
 }

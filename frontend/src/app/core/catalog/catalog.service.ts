@@ -9,6 +9,7 @@ export interface Product {
   id: number;
   name: string;
   category: string | null;
+  barcode: string | null;
   salePrice: number;
   costPrice: number | null;
   active: boolean;
@@ -17,9 +18,23 @@ export interface Product {
 export interface ProductInput {
   name: string;
   category?: string | null;
+  barcode?: string | null;
   salePrice: number;
   costPrice?: number | null;
   active?: boolean;
+}
+
+export interface CatalogProduct {
+  id: number;
+  barcode: string;
+  name: string;
+  category: string | null;
+}
+
+export interface CatalogProductInput {
+  barcode: string;
+  name: string;
+  category?: string | null;
 }
 
 export interface StockMovementInput {
@@ -74,6 +89,36 @@ export class CatalogService {
   getStock(shopId: number, productId: number): Observable<StockBalance> {
     return this.http.get<StockBalance>(
       `${environment.apiUrl}/api/v1/shops/${shopId}/products/${productId}/stock`,
+    );
+  }
+
+  lookupBarcode(barcode: string): Observable<CatalogProduct> {
+    return this.http.get<CatalogProduct>(
+      `${environment.apiUrl}/api/v1/catalog/barcodes/${encodeURIComponent(barcode)}`,
+    );
+  }
+
+  listCatalogProducts(query?: string): Observable<CatalogProduct[]> {
+    const trimmed = query?.trim() ?? '';
+    const url =
+      trimmed === ''
+        ? `${environment.apiUrl}/api/v1/admin/catalog-products`
+        : `${environment.apiUrl}/api/v1/admin/catalog-products?query=${encodeURIComponent(trimmed)}`;
+
+    return this.http.get<CatalogProduct[]>(url);
+  }
+
+  createCatalogProduct(input: CatalogProductInput): Observable<CatalogProduct> {
+    return this.http.post<CatalogProduct>(
+      `${environment.apiUrl}/api/v1/admin/catalog-products`,
+      input,
+    );
+  }
+
+  updateCatalogProduct(id: number, input: CatalogProductInput): Observable<CatalogProduct> {
+    return this.http.put<CatalogProduct>(
+      `${environment.apiUrl}/api/v1/admin/catalog-products/${id}`,
+      input,
     );
   }
 }

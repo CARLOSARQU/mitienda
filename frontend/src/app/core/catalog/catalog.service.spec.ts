@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { CatalogService, Product } from './catalog.service';
+import { CatalogService, CatalogProduct, Product } from './catalog.service';
 
 describe('CatalogService', () => {
   let service: CatalogService;
@@ -27,6 +27,7 @@ describe('CatalogService', () => {
         id: 1,
         name: 'Coca Cola',
         category: 'Bebidas',
+        barcode: '7501055300075',
         salePrice: 3.5,
         costPrice: 2,
         active: true,
@@ -87,5 +88,106 @@ describe('CatalogService', () => {
     });
 
     expect(completed).toBe(true);
+  });
+
+  it('looks up a barcode with URL-encoded path segment', () => {
+    const found: CatalogProduct = {
+      id: 4,
+      barcode: '7501055300075',
+      name: 'Coca Cola',
+      category: 'Bebidas',
+    };
+
+    let received: CatalogProduct | undefined;
+    service.lookupBarcode('750 105/5300').subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(
+      `${environment.apiUrl}/api/v1/catalog/barcodes/750%20105%2F5300`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(found);
+
+    expect(received).toEqual(found);
+  });
+
+  it('lists catalog products without query parameter when query is omitted', () => {
+    const products: CatalogProduct[] = [
+      { id: 1, barcode: '7501055300075', name: 'Coca Cola', category: 'Bebidas' },
+    ];
+
+    let received: CatalogProduct[] | undefined;
+    service.listCatalogProducts().subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`);
+    expect(request.request.method).toBe('GET');
+    request.flush(products);
+
+    expect(received).toEqual(products);
+  });
+
+  it('lists catalog products without query parameter when query is blank', () => {
+    service.listCatalogProducts('   ').subscribe();
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.has('query')).toBe(false);
+    request.flush([]);
+  });
+
+  it('lists catalog products sending a trimmed, URL-encoded query parameter', () => {
+    const products: CatalogProduct[] = [
+      { id: 2, barcode: '7501055300075', name: 'Coca Cola', category: null },
+    ];
+
+    let received: CatalogProduct[] | undefined;
+    service.listCatalogProducts('  coca cola  ').subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(
+      `${environment.apiUrl}/api/v1/admin/catalog-products?query=coca%20cola`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(products);
+
+    expect(received).toEqual(products);
+  });
+
+  it('creates a catalog product with POST and sends the input body', () => {
+    const input = { barcode: '7501055300075', name: 'Coca Cola', category: 'Bebidas' };
+    const created: CatalogProduct = { id: 8, ...input };
+
+    let received: CatalogProduct | undefined;
+    service.createCatalogProduct(input).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(input);
+    request.flush(created);
+
+    expect(received).toEqual(created);
+  });
+
+  it('updates a catalog product with PUT and sends the input body', () => {
+    const input = { barcode: '7501055300075', name: 'Coca Cola Zero', category: null };
+    const updated: CatalogProduct = { id: 8, ...input };
+
+    let received: CatalogProduct | undefined;
+    service.updateCatalogProduct(8, input).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products/8`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual(input);
+    request.flush(updated);
+
+    expect(received).toEqual(updated);
   });
 });

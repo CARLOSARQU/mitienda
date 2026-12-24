@@ -230,6 +230,90 @@ class SchemaConstraintsTest {
 		}
 	}
 
+	@Test
+	void duplicateShopProductBarcodeRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopId = insertShop(connection, "Shop");
+			insertProductWithBarcode(connection, shopId, "Product A", "7751234567890");
+
+			assertRejected(connection,
+					"INSERT INTO product (shop_id, name, sale_price, barcode) VALUES (?, ?, ?, ?)",
+					shopId, "Product B", new BigDecimal("5.00"), "7751234567890");
+		}
+	}
+
+	@Test
+	void sameShopProductBarcodeInDifferentShopsAccepted() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopA = insertShop(connection, "Shop A");
+			long shopB = insertShop(connection, "Shop B");
+			insertProductWithBarcode(connection, shopA, "Product A", "7751234567891");
+
+			assertAccepted(connection,
+					"INSERT INTO product (shop_id, name, sale_price, barcode) VALUES (?, ?, ?, ?)",
+					shopB, "Product B", new BigDecimal("5.00"), "7751234567891");
+		}
+	}
+
+	@Test
+	void multipleNullShopProductBarcodesAccepted() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopId = insertShop(connection, "Shop");
+			insertProduct(connection, shopId, "Product A", "5.00");
+
+			assertAccepted(connection,
+					"INSERT INTO product (shop_id, name, sale_price, barcode) VALUES (?, ?, ?, ?)",
+					shopId, "Product B", new BigDecimal("5.00"), null);
+		}
+	}
+
+	@Test
+	void malformedShopProductBarcodeRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopId = insertShop(connection, "Shop");
+
+			assertRejected(connection,
+					"INSERT INTO product (shop_id, name, sale_price, barcode) VALUES (?, ?, ?, ?)",
+					shopId, "Product A", new BigDecimal("5.00"), "123");
+		}
+	}
+
+	@Test
+	void duplicateCatalogProductBarcodeRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			insert(connection, "INSERT INTO catalog_product (barcode, name) VALUES (?, ?)",
+					"8800000000001", "Catalog Product");
+
+			assertRejected(connection, "INSERT INTO catalog_product (barcode, name) VALUES (?, ?)",
+					"8800000000001", "Another Product");
+		}
+	}
+
+	@Test
+	void malformedCatalogProductBarcodeRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			assertRejected(connection, "INSERT INTO catalog_product (barcode, name) VALUES (?, ?)",
+					"abcdefgh", "Catalog Product");
+		}
+	}
+
+	@Test
+	void blankCatalogProductNameRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			assertRejected(connection, "INSERT INTO catalog_product (barcode, name) VALUES (?, ?)",
+					"8800000000002", "   ");
+		}
+	}
+
+	@Test
+	void validCatalogProductAccepted() throws SQLException {
+		try (Connection connection = openConnection()) {
+			assertAccepted(connection,
+					"INSERT INTO catalog_product (barcode, name, category) VALUES (?, ?, ?)",
+					"8800000000003", "Catalog Product", null);
+		}
+	}
+
 	private static Connection openConnection() throws SQLException {
 		return DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
 	}
@@ -264,6 +348,12 @@ class SchemaConstraintsTest {
 	private static long insertProduct(Connection connection, long shopId, String name, String salePrice) throws SQLException {
 		return insert(connection, "INSERT INTO product (shop_id, name, sale_price) VALUES (?, ?, ?)",
 				shopId, name, new BigDecimal(salePrice));
+	}
+
+	private static long insertProductWithBarcode(Connection connection, long shopId, String name, String barcode)
+			throws SQLException {
+		return insert(connection, "INSERT INTO product (shop_id, name, sale_price, barcode) VALUES (?, ?, ?, ?)",
+				shopId, name, new BigDecimal("10.00"), barcode);
 	}
 
 	private static long insertCashSession(Connection connection, long shopId, long openedBy) throws SQLException {

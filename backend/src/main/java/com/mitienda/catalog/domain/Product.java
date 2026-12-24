@@ -35,6 +35,9 @@ public class Product {
 	@Column
 	private String category;
 
+	@Column
+	private String barcode;
+
 	@Column(name = "sale_price", nullable = false)
 	private BigDecimal salePrice;
 
@@ -83,6 +86,14 @@ public class Product {
 
 	public void setCategory(String category) {
 		this.category = category;
+	}
+
+	public String getBarcode() {
+		return barcode;
+	}
+
+	public void setBarcode(String barcode) {
+		this.barcode = barcode;
 	}
 
 	public BigDecimal getSalePrice() {

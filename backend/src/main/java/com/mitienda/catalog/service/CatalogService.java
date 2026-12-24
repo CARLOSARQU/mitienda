@@ -51,8 +51,13 @@ public class CatalogService {
 	public Product createProduct(long userId, long shopId, ProductRequest request) {
 		shopService.requireOwner(userId, shopId);
 		Shop shop = shopService.shopForMember(userId, shopId);
+		String barcode = BarcodeNormalizer.normalizeOptional(request.barcode());
+		if (barcode != null && productRepository.existsByShop_IdAndBarcode(shopId, barcode)) {
+			throw new IllegalArgumentException("A product with this barcode already exists in this shop");
+		}
 		Product product = new Product(shop, request.name(), request.category(), request.salePrice(),
 				request.costPrice());
+		product.setBarcode(barcode);
 		product.setActive(request.active() == null || request.active());
 		Instant now = Instant.now();
 		product.setCreatedAt(now);
@@ -74,8 +79,13 @@ public class CatalogService {
 		shopService.requireOwner(userId, shopId);
 		Product product = productRepository.findByIdAndShop_Id(productId, shopId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+		String barcode = BarcodeNormalizer.normalizeOptional(request.barcode());
+		if (barcode != null && productRepository.existsByShop_IdAndBarcodeAndIdNot(shopId, barcode, productId)) {
+			throw new IllegalArgumentException("A product with this barcode already exists in this shop");
+		}
 		product.setName(request.name());
 		product.setCategory(request.category());
+		product.setBarcode(barcode);
 		product.setSalePrice(request.salePrice());
 		product.setCostPrice(request.costPrice());
 		if (request.active() != null) {
@@ -85,8 +95,8 @@ public class CatalogService {
 		return productRepository.save(product);
 	}
 
-	public record ProductRequest(String name, String category, BigDecimal salePrice, BigDecimal costPrice,
-			Boolean active) {
+	public record ProductRequest(String name, String category, String barcode, BigDecimal salePrice,
+			BigDecimal costPrice, Boolean active) {
 	}
 
 }

@@ -18,6 +18,41 @@
         </h2>
 
         <div class="field">
+          <label for="product-barcode">Código de barras</label>
+          <div class="barcode-row">
+            <input
+              id="product-barcode"
+              class="barcode-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              formControlName="barcode"
+              (keydown.enter)="onBarcodeEnter($event)"
+            />
+            <div class="barcode-actions">
+              <button
+                class="btn btn-ghost"
+                type="button"
+                (click)="lookupBarcode()"
+                [disabled]="lookingUp()"
+              >
+                Buscar
+              </button>
+              <button class="btn btn-ghost" type="button" (click)="openScanner()">Escanear</button>
+            </div>
+          </div>
+          @if (productForm.controls.barcode.touched && productForm.controls.barcode.invalid) {
+            <span class="error-text">El código de barras debe tener entre 8 y 14 dígitos.</span>
+          }
+          @if (lookupHint()) {
+            <span class="hint" role="status">{{ lookupHint() }}</span>
+          }
+          @if (lookupError()) {
+            <span class="error-text" role="alert">{{ lookupError() }}</span>
+          }
+        </div>
+
+        <div class="field">
           <label for="product-name">Nombre</label>
           <input id="product-name" type="text" formControlName="name" autocomplete="off" />
           @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
@@ -96,6 +131,10 @@
       </form>
     }
 
+    @if (scannerOpen()) {
+      <app-barcode-scanner (detected)="onBarcodeDetected($event)" (closed)="closeScanner()" />
+    }
+
     @if (stockTarget(); as target) {
       <form class="card panel" [formGroup]="movementForm" (ngSubmit)="submitMovement()" novalidate>
         <h2 class="panel-title">Movimiento de stock: {{ target.name }}</h2>
@@ -167,6 +206,9 @@
             </div>
             @if (product.category) {
               <p class="muted">{{ product.category }}</p>
+            }
+            @if (product.barcode) {
+              <p class="detail">Código de barras: {{ product.barcode }}</p>
             }
             <p class="detail">Precio: {{ product.salePrice | soles }}</p>
             @if (isOwner() && product.costPrice !== null) {

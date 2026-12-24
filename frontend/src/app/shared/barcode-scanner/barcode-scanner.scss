@@ -1,0 +1,44 @@
+.scanner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(10, 16, 24, 0.82);
+}
+
+.scanner-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  width: 100%;
+  max-width: 420px;
+  padding: 1rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+}
+
+.scanner-frame {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #000000;
+}
+
+.scanner-video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.scanner-message {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.scanner-cancel {
+  width: 100%;
+}

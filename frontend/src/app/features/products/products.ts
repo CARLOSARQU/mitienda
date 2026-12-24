@@ -1,6 +1,12 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Subject, catchError, combineLatest, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import {
   CatalogService,
@@ -10,10 +16,20 @@ import {
   StockMovementType,
 } from '../../core/catalog/catalog.service';
 import { ShopContextService } from '../../core/shop/shop-context.service';
+import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
 import { SolesPipe } from '../../shared/soles.pipe';
 
 const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
+const BARCODE_PATTERN = /^\d{8,14}$/;
 const DEFAULT_ERROR_MESSAGE = 'No se pudo completar la operación.';
+
+function validateBarcode(control: AbstractControl): ValidationErrors | null {
+  const value = typeof control.value === 'string' ? control.value.trim() : '';
+  if (value === '' || BARCODE_PATTERN.test(value)) {
+    return null;
+  }
+  return { barcode: true };
+}
 
 export function extractApiError(error: unknown): string {
   const detail = (error as { error?: { detail?: unknown } } | null)?.error?.detail;
@@ -27,7 +43,7 @@ interface CatalogView {
 
 @Component({
   selector: 'app-products',
-  imports: [ReactiveFormsModule, SolesPipe],
+  imports: [ReactiveFormsModule, SolesPipe, BarcodeScanner],
   templateUrl: './products.html',
   styleUrl: './products.scss',
 })
@@ -53,12 +69,17 @@ export class Products {
   readonly editingProduct = signal<Product | null>(null);
   readonly savingProduct = signal(false);
   readonly productError = signal<string | null>(null);
+  readonly lookupHint = signal<string | null>(null);
+  readonly lookupError = signal<string | null>(null);
+  readonly lookingUp = signal(false);
+  readonly scannerOpen = signal(false);
 
   readonly stockTarget = signal<Product | null>(null);
   readonly savingMovement = signal(false);
   readonly movementError = signal<string | null>(null);
 
   readonly productForm = this.fb.group({
+    barcode: ['', [validateBarcode]],
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
     category: [''],
     salePrice: [
@@ -147,8 +168,11 @@ export class Products {
 
     this.editingProduct.set(null);
     this.productError.set(null);
+    this.lookupHint.set(null);
+    this.lookupError.set(null);
     this.closeStockPanel();
     this.productForm.reset({
+      barcode: '',
       name: '',
       category: '',
       salePrice: null,
@@ -165,8 +189,11 @@ export class Products {
 
     this.editingProduct.set(product);
     this.productError.set(null);
+    this.lookupHint.set(null);
+    this.lookupError.set(null);
     this.closeStockPanel();
     this.productForm.reset({
+      barcode: product.barcode ?? '',
       name: product.name,
       category: product.category ?? '',
       salePrice: product.salePrice,
@@ -180,6 +207,97 @@ export class Products {
     this.productPanelOpen.set(false);
     this.editingProduct.set(null);
     this.productError.set(null);
+    this.lookupHint.set(null);
+    this.lookupError.set(null);
+    this.scannerOpen.set(false);
+  }
+
+  onBarcodeEnter(event: Event): void {
+    event.preventDefault();
+    this.lookupBarcode();
+  }
+
+  openScanner(): void {
+    this.lookupHint.set(null);
+    this.lookupError.set(null);
+    this.scannerOpen.set(true);
+  }
+
+  closeScanner(): void {
+    this.scannerOpen.set(false);
+  }
+
+  onBarcodeDetected(barcode: string): void {
+    this.scannerOpen.set(false);
+    const trimmed = barcode.trim();
+    if (trimmed === '') {
+      return;
+    }
+
+    const barcodeControl = this.productForm.controls.barcode;
+    barcodeControl.setValue(trimmed);
+    barcodeControl.markAsTouched();
+    this.lookupBarcode();
+  }
+
+  lookupBarcode(): void {
+    if (this.lookingUp()) {
+      return;
+    }
+
+    const raw = (this.productForm.controls.barcode.value ?? '').trim();
+    this.lookupHint.set(null);
+    this.lookupError.set(null);
+
+    if (raw === '') {
+      this.lookupHint.set('Ingresá un código de barras para buscar.');
+      return;
+    }
+
+    if (!BARCODE_PATTERN.test(raw)) {
+      this.lookupHint.set('El código de barras debe tener entre 8 y 14 dígitos.');
+      return;
+    }
+
+    this.lookingUp.set(true);
+    this.catalog.lookupBarcode(raw).subscribe({
+      next: (found) => {
+        this.lookingUp.set(false);
+        const controls = this.productForm.controls;
+        let filled = false;
+
+        if ((controls.name.value ?? '').trim() === '') {
+          controls.name.setValue(found.name);
+          filled = true;
+        }
+
+        if (
+          (controls.category.value ?? '').trim() === '' &&
+          found.category !== null &&
+          found.category.trim() !== ''
+        ) {
+          controls.category.setValue(found.category);
+          filled = true;
+        }
+
+        this.lookupHint.set(
+          filled
+            ? `Encontrado: ${found.name}. Se completaron los campos vacíos.`
+            : `Encontrado: ${found.name}.`,
+        );
+      },
+      error: (error: unknown) => {
+        this.lookingUp.set(false);
+        const status = (error as { status?: unknown } | null)?.status;
+        if (status === 404) {
+          this.lookupHint.set(
+            'Ese código no está en el catálogo maestro. Podés cargar el producto manualmente.',
+          );
+          return;
+        }
+        this.lookupError.set(extractApiError(error));
+      },
+    });
   }
 
   submitProduct(): void {
@@ -209,10 +327,17 @@ export class Products {
       return;
     }
 
+    const barcode = (raw.barcode ?? '').trim();
+    if (barcode !== '' && !BARCODE_PATTERN.test(barcode)) {
+      this.productForm.controls.barcode.markAsTouched();
+      return;
+    }
+
     const category = (raw.category ?? '').trim();
     const input: ProductInput = {
       name,
       category: category === '' ? null : category,
+      barcode: barcode === '' ? null : barcode,
       salePrice: raw.salePrice,
       costPrice: raw.costPrice === null ? null : raw.costPrice,
     };

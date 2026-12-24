@@ -58,19 +58,20 @@ public class CatalogController {
 	}
 
 	private static ProductRequest toRequest(ProductBody body) {
-		return new ProductRequest(body.name(), body.category(), body.salePrice(), body.costPrice(), body.active());
+		return new ProductRequest(body.name(), body.category(), body.barcode(), body.salePrice(), body.costPrice(),
+				body.active());
 	}
 
 	private static ProductResponse toResponse(Product product) {
-		return new ProductResponse(product.getId(), product.getName(), product.getCategory(), product.getSalePrice(),
-				product.getCostPrice(), product.isActive());
+		return new ProductResponse(product.getId(), product.getName(), product.getCategory(), product.getBarcode(),
+				product.getSalePrice(), product.getCostPrice(), product.isActive());
 	}
 
-	public record ProductResponse(long id, String name, String category, BigDecimal salePrice, BigDecimal costPrice,
-			boolean active) {
+	public record ProductResponse(long id, String name, String category, String barcode, BigDecimal salePrice,
+			BigDecimal costPrice, boolean active) {
 	}
 
-	public record ProductBody(@NotBlank String name, String category,
+	public record ProductBody(@NotBlank String name, String category, String barcode,
 			@NotNull @DecimalMin("0.00") BigDecimal salePrice, @DecimalMin("0.00") BigDecimal costPrice,
 			Boolean active) {
 	}

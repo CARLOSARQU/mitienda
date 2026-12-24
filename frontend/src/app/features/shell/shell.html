@@ -52,6 +52,11 @@
         Inicio
       </a>
       <a class="nav-link" routerLink="/products" routerLinkActive="active">Productos</a>
+      @if (user()?.superadmin === true) {
+        <a class="nav-link" routerLink="/admin/catalog" routerLinkActive="active"
+          >Catálogo maestro</a
+        >
+      }
     </div>
   </nav>
 

@@ -1,0 +1,15 @@
+<div class="scanner-overlay" role="dialog" aria-modal="true" aria-label="Escanear código de barras">
+  <div class="scanner-panel">
+    <div class="scanner-frame">
+      <video #video class="scanner-video" autoplay muted playsinline></video>
+    </div>
+
+    @if (error()) {
+      <p class="error-text scanner-message" role="alert">{{ error() }}</p>
+    } @else {
+      <p class="scanner-message" role="status">{{ status() }}</p>
+    }
+
+    <button class="btn btn-ghost scanner-cancel" type="button" (click)="cancel()">Cancelar</button>
+  </div>
+</div>
