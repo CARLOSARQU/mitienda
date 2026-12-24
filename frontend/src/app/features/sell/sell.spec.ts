@@ -42,8 +42,9 @@ describe('Sell', () => {
     {
       id: 1,
       name: 'Coca Cola',
-      category: 'Bebidas',
+      category: null,
       barcode: '7501055300075',
+      unit: 'UNIT',
       salePrice: 3.5,
       costPrice: 2,
       active: true,
@@ -51,8 +52,9 @@ describe('Sell', () => {
     {
       id: 2,
       name: 'Arroz',
-      category: 'Abarrotes',
+      category: null,
       barcode: '7501000000001',
+      unit: 'UNIT',
       salePrice: 4.5,
       costPrice: 3,
       active: true,
@@ -62,11 +64,23 @@ describe('Sell', () => {
       name: 'Galleta archivada',
       category: null,
       barcode: '7501000000002',
+      unit: 'UNIT',
       salePrice: 2,
       costPrice: 1,
       active: false,
     },
   ];
+
+  const kgProduct: Product = {
+    id: 4,
+    name: 'Papa',
+    category: null,
+    barcode: '7501000000003',
+    unit: 'KG',
+    salePrice: 4.5,
+    costPrice: 2.5,
+    active: true,
+  };
 
   const customers: Customer[] = [
     { id: 7, name: 'Ana Perez', phone: '+51999888777', active: true },
@@ -269,6 +283,46 @@ describe('Sell', () => {
     buttonByText('Quitar')!.click();
     fixture.detectChanges();
     expect(text()).toContain('Agregá productos al carrito.');
+  });
+
+  it('renders the kg unit suffix and steps by 0.1 for weighed products', () => {
+    createComponent();
+    flushShopLoad({ products: [kgProduct] });
+
+    const option = productButton('Papa');
+    expect(option.textContent).toContain('S/ 4.50 / kg');
+
+    option.click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Precio unitario: S/ 4.50 / kg');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.quantity-input',
+    );
+    expect(input?.min).toBe('0.001');
+    expect(input?.getAttribute('aria-label')).toContain('kg');
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button[aria-label="Restar unidad"]')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Subtotal: S/ 4.05');
+    expect(text()).toContain('Total: S/ 4.05');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Sumar unidad"]')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Total: S/ 4.50');
+
+    setInputValue('.quantity-input', '0.2');
+    expect(text()).toContain('Total: S/ 0.90');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Sumar unidad"]')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Total: S/ 1.35');
+
+    setInputValue('.quantity-input', '0.05');
+    element.querySelector<HTMLButtonElement>('button[aria-label="Restar unidad"]')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Total: S/ 0.45');
   });
 
   it('blocks submitting when a cart quantity is invalid', () => {

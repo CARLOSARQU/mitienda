@@ -61,7 +61,12 @@
 
       <div class="field">
         <label for="catalog-category">Categoría</label>
-        <input id="catalog-category" type="text" formControlName="category" autocomplete="off" />
+        <select id="catalog-category" formControlName="categoryId">
+          <option [ngValue]="null">Sin categoría</option>
+          @for (category of categories(); track category.id) {
+            <option [ngValue]="category.id">{{ category.name }}</option>
+          }
+        </select>
       </div>
 
       @if (formError()) {
@@ -100,7 +105,7 @@
         <li class="card catalog-card">
           <h2 class="catalog-name">{{ product.name }}</h2>
           <p class="detail">Código de barras: {{ product.barcode }}</p>
-          <p class="muted">Categoría: {{ product.category ?? '—' }}</p>
+          <p class="muted">Categoría: {{ product.category?.name ?? '—' }}</p>
           <div class="catalog-actions">
             <button class="btn btn-ghost" type="button" (click)="openEdit(product)">Editar</button>
           </div>

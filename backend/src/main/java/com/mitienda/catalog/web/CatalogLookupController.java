@@ -1,6 +1,7 @@
 package com.mitienda.catalog.web;
 
 import com.mitienda.catalog.domain.CatalogProduct;
+import com.mitienda.catalog.domain.Category;
 import com.mitienda.catalog.service.CatalogProductService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,11 +24,16 @@ public class CatalogLookupController {
 	}
 
 	private static CatalogProductResponse toResponse(CatalogProduct product) {
-		return new CatalogProductResponse(product.getId(), product.getBarcode(), product.getName(),
-				product.getCategory());
+		Category category = product.getCategory();
+		CategoryResponse categoryResponse = category == null ? null
+				: new CategoryResponse(category.getId(), category.getName());
+		return new CatalogProductResponse(product.getId(), product.getBarcode(), product.getName(), categoryResponse);
 	}
 
-	public record CatalogProductResponse(long id, String barcode, String name, String category) {
+	public record CatalogProductResponse(long id, String barcode, String name, CategoryResponse category) {
+	}
+
+	public record CategoryResponse(long id, String name) {
 	}
 
 }

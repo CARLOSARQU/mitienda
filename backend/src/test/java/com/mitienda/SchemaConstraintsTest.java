@@ -309,8 +309,56 @@ class SchemaConstraintsTest {
 	void validCatalogProductAccepted() throws SQLException {
 		try (Connection connection = openConnection()) {
 			assertAccepted(connection,
-					"INSERT INTO catalog_product (barcode, name, category) VALUES (?, ?, ?)",
-					"8800000000003", "Catalog Product", null);
+					"INSERT INTO catalog_product (barcode, name) VALUES (?, ?)",
+					"8800000000003", "Catalog Product");
+		}
+	}
+
+	@Test
+	void blankCategoryNameRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			assertRejected(connection, "INSERT INTO category (name) VALUES (?)", "   ");
+		}
+	}
+
+	@Test
+	void duplicateCategoryNameRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			insert(connection, "INSERT INTO category (name) VALUES (?)", "Bebidas");
+
+			assertRejected(connection, "INSERT INTO category (name) VALUES (?)", "Bebidas");
+		}
+	}
+
+	@Test
+	void duplicateCategoryNameIgnoringCaseAndSpacesRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			insert(connection, "INSERT INTO category (name) VALUES (?)", "Abarrotes");
+
+			assertRejected(connection, "INSERT INTO category (name) VALUES (?)", "abarrotes");
+			assertRejected(connection, "INSERT INTO category (name) VALUES (?)", "  Abarrotes  ");
+		}
+	}
+
+	@Test
+	void unknownProductUnitRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopId = insertShop(connection, "Shop");
+
+			assertRejected(connection,
+					"INSERT INTO product (shop_id, name, sale_price, unit) VALUES (?, ?, ?, ?)",
+					shopId, "Product", new BigDecimal("5.00"), "BOX");
+		}
+	}
+
+	@Test
+	void unknownProductCategoryRejected() throws SQLException {
+		try (Connection connection = openConnection()) {
+			long shopId = insertShop(connection, "Shop");
+
+			assertRejected(connection,
+					"INSERT INTO product (shop_id, name, sale_price, category_id) VALUES (?, ?, ?, ?)",
+					shopId, "Product", new BigDecimal("5.00"), 999999L);
 		}
 	}
 

@@ -12,9 +12,11 @@ import {
   CatalogProduct,
   CatalogProductInput,
   CatalogService,
+  Category,
 } from '../../core/catalog/catalog.service';
+import { CategoryService } from '../../core/catalog/category.service';
 import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
-import { extractApiError } from '../products/products';
+import { extractApiError, parseOptionalId } from '../products/products';
 
 const BARCODE_PATTERN = /^\d{8,14}$/;
 
@@ -34,12 +36,14 @@ function validateRequiredBarcode(control: AbstractControl): ValidationErrors | n
 })
 export class MasterCatalog {
   private readonly catalog = inject(CatalogService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
 
   private readonly reloadTrigger = new Subject<void>();
 
   readonly products = signal<CatalogProduct[]>([]);
+  readonly categories = signal<Category[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly activeQuery = signal('');
@@ -57,10 +61,20 @@ export class MasterCatalog {
   readonly productForm = this.fb.group({
     barcode: ['', [validateRequiredBarcode]],
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
-    category: [''],
+    categoryId: [null as number | null],
   });
 
   constructor() {
+    this.categoryService
+      .listCategories()
+      .pipe(
+        catchError(() => of<Category[]>([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((categories) => {
+        this.categories.set(categories);
+      });
+
     this.reloadTrigger
       .pipe(
         startWith(void 0),
@@ -100,7 +114,7 @@ export class MasterCatalog {
 
     this.editingProduct.set(null);
     this.formError.set(null);
-    this.productForm.reset({ barcode: '', name: '', category: '' });
+    this.productForm.reset({ barcode: '', name: '', categoryId: null });
     this.panelOpen.set(true);
   }
 
@@ -110,7 +124,7 @@ export class MasterCatalog {
     this.productForm.reset({
       barcode: product.barcode,
       name: product.name,
-      category: product.category ?? '',
+      categoryId: product.category?.id ?? null,
     });
     this.panelOpen.set(true);
   }
@@ -159,7 +173,6 @@ export class MasterCatalog {
     const raw = this.productForm.getRawValue();
     const barcode = (raw.barcode ?? '').trim();
     const name = (raw.name ?? '').trim();
-    const category = (raw.category ?? '').trim();
 
     if (!BARCODE_PATTERN.test(barcode)) {
       this.productForm.controls.barcode.markAsTouched();
@@ -174,7 +187,7 @@ export class MasterCatalog {
     const input: CatalogProductInput = {
       barcode,
       name,
-      category: category === '' ? null : category,
+      categoryId: parseOptionalId(raw.categoryId),
     };
 
     const editing = this.editingProduct();

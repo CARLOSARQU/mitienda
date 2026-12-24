@@ -69,6 +69,7 @@ class CatalogBarcodeIntegrationTest {
 		jdbcTemplate.update("DELETE FROM stock_movement");
 		jdbcTemplate.update("DELETE FROM product");
 		jdbcTemplate.update("DELETE FROM catalog_product");
+		jdbcTemplate.update("DELETE FROM category");
 		jdbcTemplate.update("DELETE FROM shop_membership");
 		jdbcTemplate.update("DELETE FROM shop");
 		jdbcTemplate.update("DELETE FROM app_user");
@@ -99,12 +100,15 @@ class CatalogBarcodeIntegrationTest {
 						.content("{\"name\":\"Arroz\",\"barcode\":\"00123456\",\"salePrice\":12.50}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.name").value("Arroz"))
-				.andExpect(jsonPath("$.barcode").value("00123456"));
+				.andExpect(jsonPath("$.barcode").value("00123456"))
+				.andExpect(jsonPath("$.category").value(nullValue()))
+				.andExpect(jsonPath("$.unit").value("UNIT"));
 
 		mockMvc.perform(get(productsUrl()).header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
-				.andExpect(jsonPath("$[0].barcode").value("00123456"));
+				.andExpect(jsonPath("$[0].barcode").value("00123456"))
+				.andExpect(jsonPath("$[0].unit").value("UNIT"));
 	}
 
 	@Test
@@ -261,7 +265,8 @@ class CatalogBarcodeIntegrationTest {
 
 	@Test
 	void lookupReturnsCatalogProductForAuthenticatedUserWithoutMembership() throws Exception {
-		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g", "Lacteos");
+		long categoryId = insertCategory("Lacteos");
+		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g", categoryId);
 		long noCategoryId = insertCatalogProduct("00123456", "Pan Frances", null);
 		String token = login(STRANGER_PHONE);
 
@@ -270,7 +275,8 @@ class CatalogBarcodeIntegrationTest {
 				.andExpect(jsonPath("$.id").value((int) catalogId))
 				.andExpect(jsonPath("$.barcode").value("7751234567890"))
 				.andExpect(jsonPath("$.name").value("Leche Gloria 400g"))
-				.andExpect(jsonPath("$.category").value("Lacteos"));
+				.andExpect(jsonPath("$.category.id").value((int) categoryId))
+				.andExpect(jsonPath("$.category.name").value("Lacteos"));
 
 		mockMvc.perform(get(lookupUrl("00123456")).header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
@@ -303,7 +309,7 @@ class CatalogBarcodeIntegrationTest {
 
 	@Test
 	void lookupWithoutTokenReturns401() throws Exception {
-		insertCatalogProduct("7751234567890", "Leche Gloria 400g", "Lacteos");
+		insertCatalogProduct("7751234567890", "Leche Gloria 400g");
 
 		mockMvc.perform(get(lookupUrl("7751234567890")))
 				.andExpect(status().isUnauthorized());
@@ -320,10 +326,21 @@ class CatalogBarcodeIntegrationTest {
 				"INSERT INTO shop (name, active) VALUES (?, ?) RETURNING id", Long.class, name, true);
 	}
 
-	private long insertCatalogProduct(String barcode, String name, String category) {
+	private long insertCategory(String name) {
 		return jdbcTemplate.queryForObject(
-				"INSERT INTO catalog_product (barcode, name, category) VALUES (?, ?, ?) RETURNING id",
-				Long.class, barcode, name, category);
+				"INSERT INTO category (name) VALUES (?) RETURNING id", Long.class, name);
+	}
+
+	private long insertCatalogProduct(String barcode, String name) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO catalog_product (barcode, name) VALUES (?, ?) RETURNING id",
+				Long.class, barcode, name);
+	}
+
+	private long insertCatalogProduct(String barcode, String name, Long categoryId) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO catalog_product (barcode, name, category_id) VALUES (?, ?, ?) RETURNING id",
+				Long.class, barcode, name, categoryId);
 	}
 
 	private String login(String phone) throws Exception {

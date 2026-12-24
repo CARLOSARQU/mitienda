@@ -17,6 +17,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -63,6 +65,7 @@ class CatalogIntegrationTest {
 	void seedData() {
 		jdbcTemplate.update("DELETE FROM stock_movement");
 		jdbcTemplate.update("DELETE FROM product");
+		jdbcTemplate.update("DELETE FROM category");
 		jdbcTemplate.update("DELETE FROM shop_membership");
 		jdbcTemplate.update("DELETE FROM shop");
 		jdbcTemplate.update("DELETE FROM app_user");
@@ -91,6 +94,8 @@ class CatalogIntegrationTest {
 						.content("{\"name\":\"Arroz\",\"salePrice\":12.50}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.name").value("Arroz"))
+				.andExpect(jsonPath("$.category").value(nullValue()))
+				.andExpect(jsonPath("$.unit").value("UNIT"))
 				.andExpect(jsonPath("$.salePrice").value(12.5))
 				.andExpect(jsonPath("$.active").value(true));
 
@@ -98,8 +103,49 @@ class CatalogIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].name").value("Arroz"))
+				.andExpect(jsonPath("$[0].category").value(nullValue()))
+				.andExpect(jsonPath("$[0].unit").value("UNIT"))
 				.andExpect(jsonPath("$[0].salePrice").value(12.5))
 				.andExpect(jsonPath("$[0].active").value(true));
+	}
+
+	@Test
+	void ownerCreatesProductWithCategoryAndUnit() throws Exception {
+		long categoryId = insertCategory("Granos");
+		String token = login(OWNER_PHONE);
+
+		mockMvc.perform(post(productsUrl())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"categoryId\":" + categoryId
+								+ ",\"unit\":\"KG\",\"salePrice\":12.50}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.name").value("Arroz"))
+				.andExpect(jsonPath("$.category.id").value((int) categoryId))
+				.andExpect(jsonPath("$.category.name").value("Granos"))
+				.andExpect(jsonPath("$.unit").value("KG"));
+
+		mockMvc.perform(get(productsUrl()).header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].category.id").value((int) categoryId))
+				.andExpect(jsonPath("$[0].category.name").value("Granos"))
+				.andExpect(jsonPath("$[0].unit").value("KG"));
+	}
+
+	@Test
+	void ownerCreatesProductWithUnknownCategoryReturns400() throws Exception {
+		String token = login(OWNER_PHONE);
+
+		mockMvc.perform(post(productsUrl())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"categoryId\":999999,\"salePrice\":12.50}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Category not found"));
+
+		Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM product", Integer.class);
+		assertEquals(0, count);
 	}
 
 	@Test
@@ -142,7 +188,77 @@ class CatalogIntegrationTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"name\":\"Arroz\",\"salePrice\":15.00}"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.salePrice").value(15.0));
+				.andExpect(jsonPath("$.salePrice").value(15.0))
+				.andExpect(jsonPath("$.category").value(nullValue()))
+				.andExpect(jsonPath("$.unit").value("UNIT"));
+	}
+
+	@Test
+	void ownerUpdatesProductCategoryAndUnit() throws Exception {
+		long granosId = insertCategory("Granos");
+		long lacteosId = insertCategory("Lacteos");
+		String token = login(OWNER_PHONE);
+		long productId = createProductWithCategory(token, granosId, "KG");
+
+		mockMvc.perform(put(productsUrl() + "/" + productId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"categoryId\":" + lacteosId
+								+ ",\"unit\":\"L\",\"salePrice\":15.00}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.category.id").value((int) lacteosId))
+				.andExpect(jsonPath("$.category.name").value("Lacteos"))
+				.andExpect(jsonPath("$.unit").value("L"));
+
+		mockMvc.perform(put(productsUrl() + "/" + productId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"salePrice\":15.00}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.category").value(nullValue()))
+				.andExpect(jsonPath("$.unit").value("L"));
+
+		mockMvc.perform(get(productsUrl()).header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].category").value(nullValue()))
+				.andExpect(jsonPath("$[0].unit").value("L"));
+	}
+
+	@Test
+	void ownerUpdatesProductWithUnknownCategoryReturns400() throws Exception {
+		long granosId = insertCategory("Granos");
+		String token = login(OWNER_PHONE);
+		long productId = createProductWithCategory(token, granosId, "UNIT");
+
+		mockMvc.perform(put(productsUrl() + "/" + productId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"categoryId\":999999,\"salePrice\":15.00}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Category not found"));
+
+		Long storedCategoryId = jdbcTemplate.queryForObject(
+				"SELECT category_id FROM product WHERE id = ?", Long.class, productId);
+		assertEquals(granosId, storedCategoryId.longValue());
+	}
+
+	@Test
+	void invalidUnitRejectedOnCreateAndUpdate() throws Exception {
+		String token = login(OWNER_PHONE);
+
+		mockMvc.perform(post(productsUrl())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"unit\":\"BOX\",\"salePrice\":12.50}"))
+				.andExpect(status().isBadRequest());
+
+		long productId = createProduct(token);
+
+		mockMvc.perform(put(productsUrl() + "/" + productId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"unit\":\"BOX\",\"salePrice\":12.50}"))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -212,6 +328,11 @@ class CatalogIntegrationTest {
 				Long.class, phone, "Test User", passwordHash, false, true);
 	}
 
+	private long insertCategory(String name) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO category (name) VALUES (?) RETURNING id", Long.class, name);
+	}
+
 	private String login(String phone) throws Exception {
 		String body = mockMvc.perform(post("/api/v1/auth/login")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -232,6 +353,20 @@ class CatalogIntegrationTest {
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"name\":\"" + name + "\",\"salePrice\":" + salePrice + "}"))
+				.andExpect(status().isCreated())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		Number id = JsonPath.read(body, "$.id");
+		return id.longValue();
+	}
+
+	private long createProductWithCategory(String token, long categoryId, String unit) throws Exception {
+		String body = mockMvc.perform(post(productsUrl())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Arroz\",\"categoryId\":" + categoryId + ",\"unit\":\"" + unit
+								+ "\",\"salePrice\":12.50}"))
 				.andExpect(status().isCreated())
 				.andReturn()
 				.getResponse()

@@ -6,6 +6,8 @@ import java.time.Instant;
 import com.mitienda.shop.domain.Shop;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,11 +34,16 @@ public class Product {
 	@Column(nullable = false)
 	private String name;
 
-	@Column
-	private String category;
+	@ManyToOne(fetch = FetchType.EAGER)
+	@JoinColumn(name = "category_id")
+	private Category category;
 
 	@Column
 	private String barcode;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private ProductUnit unit;
 
 	@Column(name = "sale_price", nullable = false)
 	private BigDecimal salePrice;
@@ -56,10 +63,12 @@ public class Product {
 	protected Product() {
 	}
 
-	public Product(Shop shop, String name, String category, BigDecimal salePrice, BigDecimal costPrice) {
+	public Product(Shop shop, String name, Category category, ProductUnit unit, BigDecimal salePrice,
+			BigDecimal costPrice) {
 		this.shop = shop;
 		this.name = name;
 		this.category = category;
+		this.unit = unit;
 		this.salePrice = salePrice;
 		this.costPrice = costPrice;
 	}
@@ -80,11 +89,11 @@ public class Product {
 		this.name = name;
 	}
 
-	public String getCategory() {
+	public Category getCategory() {
 		return category;
 	}
 
-	public void setCategory(String category) {
+	public void setCategory(Category category) {
 		this.category = category;
 	}
 
@@ -94,6 +103,14 @@ public class Product {
 
 	public void setBarcode(String barcode) {
 		this.barcode = barcode;
+	}
+
+	public ProductUnit getUnit() {
+		return unit;
+	}
+
+	public void setUnit(ProductUnit unit) {
+		this.unit = unit;
 	}
 
 	public BigDecimal getSalePrice() {

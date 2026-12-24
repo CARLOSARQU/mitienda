@@ -3,6 +3,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, catchError, combineLatest, forkJoin, of, startWith, switchMap } from 'rxjs';
 import { CatalogService, Product } from '../../core/catalog/catalog.service';
+import { steppedQuantity, unitPriceSuffix, unitShortLabel } from '../../core/catalog/product-units';
 import { Customer, CustomersService } from '../../core/customers/customers.service';
 import {
   CashSession,
@@ -105,6 +106,8 @@ export class Sell {
   });
 
   readonly usesCashDrawer = computed(() => this.shop()?.usesCashDrawer === true);
+
+  readonly unitPriceSuffix = unitPriceSuffix;
 
   readonly activeCustomers = computed(() => this.customers().filter((customer) => customer.active));
 
@@ -288,8 +291,7 @@ export class Sell {
     if (item === undefined) {
       return;
     }
-    const current = Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 0;
-    this.setQuantity(productId, current + 1);
+    this.setQuantity(productId, steppedQuantity(item.quantity, item.product.unit, 1));
   }
 
   decrementQuantity(productId: number): void {
@@ -297,8 +299,7 @@ export class Sell {
     if (item === undefined) {
       return;
     }
-    const current = Number.isFinite(item.quantity) ? item.quantity : 1;
-    this.setQuantity(productId, Math.max(1, current - 1));
+    this.setQuantity(productId, steppedQuantity(item.quantity, item.product.unit, -1));
   }
 
   onQuantityInput(productId: number, event: Event): void {
@@ -309,6 +310,13 @@ export class Sell {
 
   quantityValue(item: CartItem): number | string {
     return Number.isFinite(item.quantity) ? item.quantity : '';
+  }
+
+  quantityAriaLabel(item: CartItem): string {
+    const short = unitShortLabel(item.product.unit);
+    return short === ''
+      ? `Cantidad de ${item.product.name}`
+      : `Cantidad de ${item.product.name} (${short})`;
   }
 
   subtotalFor(item: CartItem): number {

@@ -10,14 +10,26 @@ import {
 import { Subject, catchError, combineLatest, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import {
   CatalogService,
+  Category,
   Product,
   ProductInput,
+  ProductUnit,
   StockMovementInput,
   StockMovementType,
 } from '../../core/catalog/catalog.service';
+import { CategoryService } from '../../core/catalog/category.service';
+import {
+  formatQuantity,
+  unitLongLabel,
+  unitOptionLabel,
+  unitPriceSuffix,
+  unitShortLabel,
+} from '../../core/catalog/product-units';
 import { ShopContextService } from '../../core/shop/shop-context.service';
 import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
 import { SolesPipe } from '../../shared/soles.pipe';
+
+export { unitLongLabel, unitShortLabel } from '../../core/catalog/product-units';
 
 const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
 const BARCODE_PATTERN = /^\d{8,14}$/;
@@ -36,6 +48,17 @@ export function extractApiError(error: unknown): string {
   return typeof detail === 'string' && detail.trim() !== '' ? detail : DEFAULT_ERROR_MESSAGE;
 }
 
+export function parseOptionalId(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 interface CatalogView {
   products: Product[];
   balances: Record<number, number>;
@@ -49,6 +72,7 @@ interface CatalogView {
 })
 export class Products {
   private readonly catalog = inject(CatalogService);
+  private readonly categoryService = inject(CategoryService);
   private readonly shopContext = inject(ShopContextService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
@@ -62,6 +86,7 @@ export class Products {
 
   readonly products = signal<Product[]>([]);
   readonly balances = signal<Record<number, number>>({});
+  readonly categories = signal<Category[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -78,10 +103,17 @@ export class Products {
   readonly savingMovement = signal(false);
   readonly movementError = signal<string | null>(null);
 
+  readonly units: ProductUnit[] = ['UNIT', 'KG', 'G', 'L', 'ML'];
+  readonly unitShortLabel = unitShortLabel;
+  readonly unitLongLabel = unitLongLabel;
+  readonly unitOptionLabel = unitOptionLabel;
+  readonly unitPriceSuffix = unitPriceSuffix;
+
   readonly productForm = this.fb.group({
     barcode: ['', [validateBarcode]],
     name: ['', [Validators.required, Validators.pattern(/\S/)]],
-    category: [''],
+    categoryId: [null as number | null],
+    unit: ['UNIT' as ProductUnit],
     salePrice: [
       null as number | null,
       [Validators.required, Validators.min(0), Validators.pattern(PRICE_PATTERN)],
@@ -109,6 +141,7 @@ export class Products {
             this.closeStockPanel();
             this.products.set([]);
             this.balances.set({});
+            this.categories.set([]);
           }
 
           this.error.set(null);
@@ -155,10 +188,32 @@ export class Products {
         }
         this.loading.set(false);
       });
+
+    toObservable(this.selectedShopId)
+      .pipe(
+        switchMap((shopId) => {
+          if (shopId === null) {
+            return of<Category[]>([]);
+          }
+          return this.categoryService.listCategories().pipe(catchError(() => of<Category[]>([])));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((categories) => {
+        this.categories.set(categories);
+      });
   }
 
   balanceFor(productId: number): number | null {
     return this.balances()[productId] ?? null;
+  }
+
+  stockDisplay(product: Product): string {
+    const balance = this.balanceFor(product.id);
+    if (balance === null) {
+      return '—';
+    }
+    return formatQuantity(balance, product.unit);
   }
 
   openCreate(): void {
@@ -174,7 +229,8 @@ export class Products {
     this.productForm.reset({
       barcode: '',
       name: '',
-      category: '',
+      categoryId: null,
+      unit: 'UNIT',
       salePrice: null,
       costPrice: null,
       active: true,
@@ -195,7 +251,8 @@ export class Products {
     this.productForm.reset({
       barcode: product.barcode ?? '',
       name: product.name,
-      category: product.category ?? '',
+      categoryId: product.category?.id ?? null,
+      unit: product.unit,
       salePrice: product.salePrice,
       costPrice: product.costPrice,
       active: product.active,
@@ -271,12 +328,14 @@ export class Products {
           filled = true;
         }
 
+        const currentCategoryId: unknown = controls.categoryId.value;
         if (
-          (controls.category.value ?? '').trim() === '' &&
-          found.category !== null &&
-          found.category.trim() !== ''
+          (currentCategoryId === null ||
+            currentCategoryId === undefined ||
+            currentCategoryId === '') &&
+          found.category !== null
         ) {
-          controls.category.setValue(found.category);
+          controls.categoryId.setValue(found.category.id);
           filled = true;
         }
 
@@ -333,11 +392,11 @@ export class Products {
       return;
     }
 
-    const category = (raw.category ?? '').trim();
     const input: ProductInput = {
       name,
-      category: category === '' ? null : category,
+      categoryId: parseOptionalId(raw.categoryId),
       barcode: barcode === '' ? null : barcode,
+      unit: raw.unit ?? 'UNIT',
       salePrice: raw.salePrice,
       costPrice: raw.costPrice === null ? null : raw.costPrice,
     };

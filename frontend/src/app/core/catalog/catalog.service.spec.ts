@@ -3,7 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { CatalogService, CatalogProduct, Product } from './catalog.service';
+import {
+  CatalogProduct,
+  CatalogProductInput,
+  CatalogService,
+  Product,
+  ProductInput,
+} from './catalog.service';
 
 describe('CatalogService', () => {
   let service: CatalogService;
@@ -26,8 +32,9 @@ describe('CatalogService', () => {
       {
         id: 1,
         name: 'Coca Cola',
-        category: 'Bebidas',
+        category: { id: 1, name: 'Bebidas' },
         barcode: '7501055300075',
+        unit: 'UNIT',
         salePrice: 3.5,
         costPrice: 2,
         active: true,
@@ -47,9 +54,11 @@ describe('CatalogService', () => {
   });
 
   it('creates a product with POST and sends the input body', () => {
-    const input = {
+    const input: ProductInput = {
       name: 'Arroz',
-      category: 'Abarrotes',
+      categoryId: 2,
+      barcode: null,
+      unit: 'KG',
       salePrice: 4.5,
       costPrice: 3,
       active: true,
@@ -62,7 +71,16 @@ describe('CatalogService', () => {
     const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/shops/1/products`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(input);
-    request.flush({ id: 7, ...input });
+    request.flush({
+      id: 7,
+      name: 'Arroz',
+      category: { id: 2, name: 'Abarrotes' },
+      barcode: null,
+      unit: 'KG',
+      salePrice: 4.5,
+      costPrice: 3,
+      active: true,
+    });
 
     expect(completed).toBe(true);
   });
@@ -95,7 +113,7 @@ describe('CatalogService', () => {
       id: 4,
       barcode: '7501055300075',
       name: 'Coca Cola',
-      category: 'Bebidas',
+      category: { id: 1, name: 'Bebidas' },
     };
 
     let received: CatalogProduct | undefined;
@@ -114,7 +132,12 @@ describe('CatalogService', () => {
 
   it('lists catalog products without query parameter when query is omitted', () => {
     const products: CatalogProduct[] = [
-      { id: 1, barcode: '7501055300075', name: 'Coca Cola', category: 'Bebidas' },
+      {
+        id: 1,
+        barcode: '7501055300075',
+        name: 'Coca Cola',
+        category: { id: 1, name: 'Bebidas' },
+      },
     ];
 
     let received: CatalogProduct[] | undefined;
@@ -158,8 +181,17 @@ describe('CatalogService', () => {
   });
 
   it('creates a catalog product with POST and sends the input body', () => {
-    const input = { barcode: '7501055300075', name: 'Coca Cola', category: 'Bebidas' };
-    const created: CatalogProduct = { id: 8, ...input };
+    const input: CatalogProductInput = {
+      barcode: '7501055300075',
+      name: 'Coca Cola',
+      categoryId: 1,
+    };
+    const created: CatalogProduct = {
+      id: 8,
+      barcode: '7501055300075',
+      name: 'Coca Cola',
+      category: { id: 1, name: 'Bebidas' },
+    };
 
     let received: CatalogProduct | undefined;
     service.createCatalogProduct(input).subscribe((result) => {
@@ -175,8 +207,17 @@ describe('CatalogService', () => {
   });
 
   it('updates a catalog product with PUT and sends the input body', () => {
-    const input = { barcode: '7501055300075', name: 'Coca Cola Zero', category: null };
-    const updated: CatalogProduct = { id: 8, ...input };
+    const input: CatalogProductInput = {
+      barcode: '7501055300075',
+      name: 'Coca Cola Zero',
+      categoryId: null,
+    };
+    const updated: CatalogProduct = {
+      id: 8,
+      barcode: '7501055300075',
+      name: 'Coca Cola Zero',
+      category: null,
+    };
 
     let received: CatalogProduct | undefined;
     service.updateCatalogProduct(8, input).subscribe((result) => {

@@ -46,6 +46,8 @@ class AdminCatalogIntegrationTest {
 
 	private static final String DUPLICATE_BARCODE_MESSAGE = "A catalog product with this barcode already exists";
 
+	private static final String CATEGORY_NOT_FOUND_MESSAGE = "Category not found";
+
 	private static final String ADMIN_CATALOG_URL = "/api/v1/admin/catalog-products";
 
 	@Container
@@ -70,6 +72,7 @@ class AdminCatalogIntegrationTest {
 		jdbcTemplate.update("DELETE FROM catalog_product");
 		jdbcTemplate.update("DELETE FROM stock_movement");
 		jdbcTemplate.update("DELETE FROM product");
+		jdbcTemplate.update("DELETE FROM category");
 		jdbcTemplate.update("DELETE FROM shop_membership");
 		jdbcTemplate.update("DELETE FROM shop");
 		jdbcTemplate.update("DELETE FROM app_user");
@@ -85,17 +88,20 @@ class AdminCatalogIntegrationTest {
 
 	@Test
 	void superadminCreatesCatalogProduct() throws Exception {
+		long categoryId = insertCategory("Lacteos");
 		String token = login(SUPERADMIN_PHONE);
 
 		String body = mockMvc.perform(post(ADMIN_CATALOG_URL)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"7751234567890\",\"name\":\"Leche Gloria 400g\",\"category\":\"Lacteos\"}"))
+						.content("{\"barcode\":\"7751234567890\",\"name\":\"Leche Gloria 400g\",\"categoryId\":"
+								+ categoryId + "}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").isNumber())
 				.andExpect(jsonPath("$.barcode").value("7751234567890"))
 				.andExpect(jsonPath("$.name").value("Leche Gloria 400g"))
-				.andExpect(jsonPath("$.category").value("Lacteos"))
+				.andExpect(jsonPath("$.category.id").value((int) categoryId))
+				.andExpect(jsonPath("$.category.name").value("Lacteos"))
 				.andReturn()
 				.getResponse()
 				.getContentAsString();
@@ -105,16 +111,21 @@ class AdminCatalogIntegrationTest {
 				"SELECT created_at IS NOT NULL AND updated_at IS NOT NULL FROM catalog_product WHERE id = ?",
 				Boolean.class, id.longValue());
 		assertTrue(Boolean.TRUE.equals(timestampsSet));
+
+		Long storedCategoryId = jdbcTemplate.queryForObject(
+				"SELECT category_id FROM catalog_product WHERE id = ?", Long.class, id.longValue());
+		assertEquals(categoryId, storedCategoryId.longValue());
 	}
 
 	@Test
-	void createTrimsFieldsAndMapsBlankCategoryToNull() throws Exception {
+	void createTrimsFieldsAndHandlesOptionalCategory() throws Exception {
 		String token = login(SUPERADMIN_PHONE);
+		long categoryId = insertCategory("Granos");
 
 		mockMvc.perform(post(ADMIN_CATALOG_URL)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"00123456\",\"name\":\"  Arroz  \",\"category\":\"   \"}"))
+						.content("{\"barcode\":\"00123456\",\"name\":\"  Arroz  \"}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.barcode").value("00123456"))
 				.andExpect(jsonPath("$.name").value("Arroz"))
@@ -123,24 +134,55 @@ class AdminCatalogIntegrationTest {
 		mockMvc.perform(post(ADMIN_CATALOG_URL)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"7751234567891\",\"name\":\" Frijol \",\"category\":\" Granos \"}"))
+						.content("{\"barcode\":\"7751234567891\",\"name\":\" Frijol \",\"categoryId\":"
+								+ categoryId + "}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.barcode").value("7751234567891"))
 				.andExpect(jsonPath("$.name").value("Frijol"))
-				.andExpect(jsonPath("$.category").value("Granos"));
+				.andExpect(jsonPath("$.category.id").value((int) categoryId))
+				.andExpect(jsonPath("$.category.name").value("Granos"));
 
 		mockMvc.perform(post(ADMIN_CATALOG_URL)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"7751234567892\",\"name\":\"Sal\"}"))
+						.content("{\"barcode\":\"7751234567892\",\"name\":\"Sal\",\"categoryId\":null}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.category").value(nullValue()));
 	}
 
 	@Test
+	void invalidCategoryIdOnCreateAndUpdateReturns400() throws Exception {
+		String token = login(SUPERADMIN_PHONE);
+
+		mockMvc.perform(post(ADMIN_CATALOG_URL)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"barcode\":\"7751234567890\",\"name\":\"Leche Gloria 400g\",\"categoryId\":999999}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(CATEGORY_NOT_FOUND_MESSAGE));
+
+		Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalog_product", Integer.class);
+		assertEquals(0, count);
+
+		long categoryId = insertCategory("Lacteos");
+		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g", categoryId);
+
+		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + catalogId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"barcode\":\"7751234567890\",\"name\":\"Leche Gloria 400g\",\"categoryId\":999999}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(CATEGORY_NOT_FOUND_MESSAGE));
+
+		Long storedCategoryId = jdbcTemplate.queryForObject(
+				"SELECT category_id FROM catalog_product WHERE id = ?", Long.class, catalogId);
+		assertEquals(categoryId, storedCategoryId.longValue());
+	}
+
+	@Test
 	void duplicateBarcodeOnCreateReturns400() throws Exception {
 		String token = login(SUPERADMIN_PHONE);
-		createCatalogProduct(token, "7751234567890", "Leche Gloria 400g", "Lacteos");
+		createCatalogProduct(token, "7751234567890", "Leche Gloria 400g", null);
 
 		mockMvc.perform(post(ADMIN_CATALOG_URL)
 						.header("Authorization", "Bearer " + token)
@@ -166,7 +208,7 @@ class AdminCatalogIntegrationTest {
 					.andExpect(jsonPath("$.detail").value(INVALID_BARCODE_MESSAGE));
 		}
 
-		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g", "Lacteos");
+		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g");
 
 		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + catalogId)
 						.header("Authorization", "Bearer " + token)
@@ -202,7 +244,7 @@ class AdminCatalogIntegrationTest {
 						.content("{\"barcode\":\"7751234567892\"}"))
 				.andExpect(status().isBadRequest());
 
-		long catalogId = insertCatalogProduct("7751234567893", "Leche Gloria 400g", "Lacteos");
+		long catalogId = insertCatalogProduct("7751234567893", "Leche Gloria 400g");
 
 		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + catalogId)
 						.header("Authorization", "Bearer " + token)
@@ -213,9 +255,10 @@ class AdminCatalogIntegrationTest {
 
 	@Test
 	void listCatalogProductsOrderedByName() throws Exception {
-		insertCatalogProduct("7750000000001", "Zeta", "Cat Z");
-		insertCatalogProduct("7750000000002", "Alfa", null);
-		insertCatalogProduct("7750000000003", "Mango", "Cat M");
+		long catZ = insertCategory("Cat Z");
+		insertCatalogProduct("7750000000001", "Zeta", catZ);
+		insertCatalogProduct("7750000000002", "Alfa");
+		insertCatalogProduct("7750000000003", "Mango");
 		String token = login(SUPERADMIN_PHONE);
 
 		mockMvc.perform(get(ADMIN_CATALOG_URL).header("Authorization", "Bearer " + token))
@@ -225,7 +268,9 @@ class AdminCatalogIntegrationTest {
 				.andExpect(jsonPath("$[0].barcode").value("7750000000002"))
 				.andExpect(jsonPath("$[0].category").value(nullValue()))
 				.andExpect(jsonPath("$[1].name").value("Mango"))
-				.andExpect(jsonPath("$[2].name").value("Zeta"));
+				.andExpect(jsonPath("$[2].name").value("Zeta"))
+				.andExpect(jsonPath("$[2].category.id").value((int) catZ))
+				.andExpect(jsonPath("$[2].category.name").value("Cat Z"));
 	}
 
 	@Test
@@ -246,11 +291,13 @@ class AdminCatalogIntegrationTest {
 
 	@Test
 	void listSearchMatchesBarcodePrefixAndNameCaseInsensitively() throws Exception {
-		insertCatalogProduct("7750000000001", "Leche Gloria", "Lacteos");
-		insertCatalogProduct("7750000000002", "Arroz Extra", "Granos");
-		insertCatalogProduct("2010000000001", "Leche Deslactosada", "Lacteos");
-		insertCatalogProduct("7750000000003", "Pan Frances", null);
-		insertCatalogProduct("2010000000002", "Bolsa 775", null);
+		long lacteosId = insertCategory("Lacteos");
+		long granosId = insertCategory("Granos");
+		insertCatalogProduct("7750000000001", "Leche Gloria", lacteosId);
+		insertCatalogProduct("7750000000002", "Arroz Extra", granosId);
+		insertCatalogProduct("2010000000001", "Leche Deslactosada", lacteosId);
+		insertCatalogProduct("7750000000003", "Pan Frances");
+		insertCatalogProduct("2010000000002", "Bolsa 775");
 		String token = login(SUPERADMIN_PHONE);
 
 		mockMvc.perform(get(ADMIN_CATALOG_URL).param("query", "775")
@@ -298,7 +345,9 @@ class AdminCatalogIntegrationTest {
 	@Test
 	void superadminUpdatesCatalogProduct() throws Exception {
 		String token = login(SUPERADMIN_PHONE);
-		long catalogId = createCatalogProduct(token, "7751234567890", "Old Name", "Old Category");
+		long oldCategoryId = insertCategory("Old Category");
+		long newCategoryId = insertCategory("New Category");
+		long catalogId = createCatalogProduct(token, "7751234567890", "Old Name", oldCategoryId);
 		jdbcTemplate.update(
 				"UPDATE catalog_product SET created_at = now() - interval '1 day', updated_at = now() - interval '1 day' WHERE id = ?",
 				catalogId);
@@ -306,12 +355,14 @@ class AdminCatalogIntegrationTest {
 		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + catalogId)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"7751234567891\",\"name\":\" New Name \",\"category\":\" New Category \"}"))
+						.content("{\"barcode\":\"7751234567891\",\"name\":\" New Name \",\"categoryId\":"
+								+ newCategoryId + "}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value((int) catalogId))
 				.andExpect(jsonPath("$.barcode").value("7751234567891"))
 				.andExpect(jsonPath("$.name").value("New Name"))
-				.andExpect(jsonPath("$.category").value("New Category"));
+				.andExpect(jsonPath("$.category.id").value((int) newCategoryId))
+				.andExpect(jsonPath("$.category.name").value("New Category"));
 
 		Boolean updatedAfterCreated = jdbcTemplate.queryForObject(
 				"SELECT updated_at > created_at FROM catalog_product WHERE id = ?", Boolean.class, catalogId);
@@ -320,7 +371,7 @@ class AdminCatalogIntegrationTest {
 		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + catalogId)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"barcode\":\"7751234567891\",\"name\":\"Same Barcode\",\"category\":\"   \"}"))
+						.content("{\"barcode\":\"7751234567891\",\"name\":\"Same Barcode\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.barcode").value("7751234567891"))
 				.andExpect(jsonPath("$.name").value("Same Barcode"))
@@ -340,8 +391,8 @@ class AdminCatalogIntegrationTest {
 
 	@Test
 	void updateDuplicateBarcodeReturns400() throws Exception {
-		long firstId = insertCatalogProduct("7751234567890", "First", null);
-		long secondId = insertCatalogProduct("7751234567891", "Second", null);
+		long firstId = insertCatalogProduct("7751234567890", "First");
+		long secondId = insertCatalogProduct("7751234567891", "Second");
 		String token = login(SUPERADMIN_PHONE);
 
 		mockMvc.perform(put(ADMIN_CATALOG_URL + "/" + secondId)
@@ -366,7 +417,7 @@ class AdminCatalogIntegrationTest {
 
 	@Test
 	void nonSuperadminOwnerGets403OnAdminCatalog() throws Exception {
-		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g", "Lacteos");
+		long catalogId = insertCatalogProduct("7751234567890", "Leche Gloria 400g");
 		String token = login(OWNER_PHONE);
 
 		mockMvc.perform(get(ADMIN_CATALOG_URL).header("Authorization", "Bearer " + token))
@@ -412,10 +463,21 @@ class AdminCatalogIntegrationTest {
 				"INSERT INTO shop (name, active) VALUES (?, ?) RETURNING id", Long.class, name, true);
 	}
 
-	private long insertCatalogProduct(String barcode, String name, String category) {
+	private long insertCategory(String name) {
 		return jdbcTemplate.queryForObject(
-				"INSERT INTO catalog_product (barcode, name, category) VALUES (?, ?, ?) RETURNING id",
-				Long.class, barcode, name, category);
+				"INSERT INTO category (name) VALUES (?) RETURNING id", Long.class, name);
+	}
+
+	private long insertCatalogProduct(String barcode, String name) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO catalog_product (barcode, name) VALUES (?, ?) RETURNING id",
+				Long.class, barcode, name);
+	}
+
+	private long insertCatalogProduct(String barcode, String name, Long categoryId) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO catalog_product (barcode, name, category_id) VALUES (?, ?, ?) RETURNING id",
+				Long.class, barcode, name, categoryId);
 	}
 
 	private String login(String phone) throws Exception {
@@ -429,17 +491,17 @@ class AdminCatalogIntegrationTest {
 		return JsonPath.read(body, "$.accessToken");
 	}
 
-	private ResultActions createCatalogProductRequest(String token, String barcode, String name, String category)
+	private ResultActions createCatalogProductRequest(String token, String barcode, String name, Long categoryId)
 			throws Exception {
-		String categoryField = category == null ? "" : ",\"category\":\"" + category + "\"";
+		String categoryField = categoryId == null ? "" : ",\"categoryId\":" + categoryId;
 		return mockMvc.perform(post(ADMIN_CATALOG_URL)
 				.header("Authorization", "Bearer " + token)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"barcode\":\"" + barcode + "\",\"name\":\"" + name + "\"" + categoryField + "}"));
 	}
 
-	private long createCatalogProduct(String token, String barcode, String name, String category) throws Exception {
-		String body = createCatalogProductRequest(token, barcode, name, category)
+	private long createCatalogProduct(String token, String barcode, String name, Long categoryId) throws Exception {
+		String body = createCatalogProductRequest(token, barcode, name, categoryId)
 				.andExpect(status().isCreated())
 				.andReturn()
 				.getResponse()

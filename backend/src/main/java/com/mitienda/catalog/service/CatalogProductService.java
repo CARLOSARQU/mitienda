@@ -4,7 +4,9 @@ import java.time.Instant;
 import java.util.List;
 
 import com.mitienda.catalog.domain.CatalogProduct;
+import com.mitienda.catalog.domain.Category;
 import com.mitienda.catalog.repo.CatalogProductRepository;
+import com.mitienda.catalog.repo.CategoryRepository;
 import com.mitienda.shared.web.NotFoundException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,8 +24,12 @@ public class CatalogProductService {
 
 	private final CatalogProductRepository catalogProductRepository;
 
-	public CatalogProductService(CatalogProductRepository catalogProductRepository) {
+	private final CategoryRepository categoryRepository;
+
+	public CatalogProductService(CatalogProductRepository catalogProductRepository,
+			CategoryRepository categoryRepository) {
 		this.catalogProductRepository = catalogProductRepository;
+		this.categoryRepository = categoryRepository;
 	}
 
 	/**
@@ -61,8 +67,8 @@ public class CatalogProductService {
 	 * Creates a master catalog product.
 	 * @param request the catalog product data
 	 * @return the saved catalog product
-	 * @throws IllegalArgumentException if the barcode or name is invalid or the
-	 * barcode already exists
+	 * @throws IllegalArgumentException if the barcode or name is invalid, the
+	 * barcode already exists, or the category does not exist
 	 */
 	public CatalogProduct createCatalogProduct(CatalogProductRequest request) {
 		String barcode = BarcodeNormalizer.normalizeRequired(request.barcode());
@@ -70,8 +76,9 @@ public class CatalogProductService {
 		if (catalogProductRepository.existsByBarcode(barcode)) {
 			throw new IllegalArgumentException("A catalog product with this barcode already exists");
 		}
+		Category category = resolveCategory(request.categoryId());
 		Instant now = Instant.now();
-		CatalogProduct product = new CatalogProduct(barcode, name, normalizeCategory(request.category()));
+		CatalogProduct product = new CatalogProduct(barcode, name, category);
 		product.setCreatedAt(now);
 		product.setUpdatedAt(now);
 		return catalogProductRepository.save(product);
@@ -83,8 +90,8 @@ public class CatalogProductService {
 	 * @param request the new catalog product data
 	 * @return the saved catalog product
 	 * @throws NotFoundException if the catalog product does not exist
-	 * @throws IllegalArgumentException if the barcode or name is invalid or the
-	 * barcode already exists on another row
+	 * @throws IllegalArgumentException if the barcode or name is invalid, the
+	 * barcode already exists on another row, or the category does not exist
 	 */
 	public CatalogProduct updateCatalogProduct(long id, CatalogProductRequest request) {
 		CatalogProduct product = catalogProductRepository.findById(id)
@@ -94,11 +101,20 @@ public class CatalogProductService {
 		if (catalogProductRepository.existsByBarcodeAndIdNot(barcode, id)) {
 			throw new IllegalArgumentException("A catalog product with this barcode already exists");
 		}
+		Category category = resolveCategory(request.categoryId());
 		product.setBarcode(barcode);
 		product.setName(name);
-		product.setCategory(normalizeCategory(request.category()));
+		product.setCategory(category);
 		product.setUpdatedAt(Instant.now());
 		return catalogProductRepository.save(product);
+	}
+
+	private Category resolveCategory(Long categoryId) {
+		if (categoryId == null) {
+			return null;
+		}
+		return categoryRepository.findById(categoryId)
+				.orElseThrow(() -> new IllegalArgumentException("Category not found"));
 	}
 
 	private static String normalizeName(String raw) {
@@ -109,15 +125,7 @@ public class CatalogProductService {
 		return name;
 	}
 
-	private static String normalizeCategory(String raw) {
-		if (raw == null) {
-			return null;
-		}
-		String category = raw.trim();
-		return category.isEmpty() ? null : category;
-	}
-
-	public record CatalogProductRequest(String barcode, String name, String category) {
+	public record CatalogProductRequest(String barcode, String name, Long categoryId) {
 	}
 
 }

@@ -4,7 +4,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import com.mitienda.catalog.domain.Category;
 import com.mitienda.catalog.domain.Product;
+import com.mitienda.catalog.domain.ProductUnit;
+import com.mitienda.catalog.repo.CategoryRepository;
 import com.mitienda.catalog.repo.ProductRepository;
 import com.mitienda.shop.domain.Shop;
 import com.mitienda.shop.service.ShopService;
@@ -24,9 +27,13 @@ public class CatalogService {
 
 	private final ProductRepository productRepository;
 
-	public CatalogService(ShopService shopService, ProductRepository productRepository) {
+	private final CategoryRepository categoryRepository;
+
+	public CatalogService(ShopService shopService, ProductRepository productRepository,
+			CategoryRepository categoryRepository) {
 		this.shopService = shopService;
 		this.productRepository = productRepository;
+		this.categoryRepository = categoryRepository;
 	}
 
 	/**
@@ -47,6 +54,8 @@ public class CatalogService {
 	 * @param shopId the requested shop id
 	 * @param request the product data
 	 * @return the saved product
+	 * @throws IllegalArgumentException if the category does not exist or the
+	 * barcode is invalid or already used in the shop
 	 */
 	public Product createProduct(long userId, long shopId, ProductRequest request) {
 		shopService.requireOwner(userId, shopId);
@@ -55,7 +64,9 @@ public class CatalogService {
 		if (barcode != null && productRepository.existsByShop_IdAndBarcode(shopId, barcode)) {
 			throw new IllegalArgumentException("A product with this barcode already exists in this shop");
 		}
-		Product product = new Product(shop, request.name(), request.category(), request.salePrice(),
+		Category category = resolveCategory(request.categoryId());
+		ProductUnit unit = request.unit() == null ? ProductUnit.UNIT : request.unit();
+		Product product = new Product(shop, request.name(), category, unit, request.salePrice(),
 				request.costPrice());
 		product.setBarcode(barcode);
 		product.setActive(request.active() == null || request.active());
@@ -74,6 +85,8 @@ public class CatalogService {
 	 * @return the saved product
 	 * @throws ResponseStatusException with 404 if the product does not exist in
 	 * the shop
+	 * @throws IllegalArgumentException if the category does not exist or the
+	 * barcode is invalid or already used in the shop
 	 */
 	public Product updateProduct(long userId, long shopId, long productId, ProductRequest request) {
 		shopService.requireOwner(userId, shopId);
@@ -83,9 +96,13 @@ public class CatalogService {
 		if (barcode != null && productRepository.existsByShop_IdAndBarcodeAndIdNot(shopId, barcode, productId)) {
 			throw new IllegalArgumentException("A product with this barcode already exists in this shop");
 		}
+		Category category = resolveCategory(request.categoryId());
 		product.setName(request.name());
-		product.setCategory(request.category());
+		product.setCategory(category);
 		product.setBarcode(barcode);
+		if (request.unit() != null) {
+			product.setUnit(request.unit());
+		}
 		product.setSalePrice(request.salePrice());
 		product.setCostPrice(request.costPrice());
 		if (request.active() != null) {
@@ -95,8 +112,16 @@ public class CatalogService {
 		return productRepository.save(product);
 	}
 
-	public record ProductRequest(String name, String category, String barcode, BigDecimal salePrice,
-			BigDecimal costPrice, Boolean active) {
+	private Category resolveCategory(Long categoryId) {
+		if (categoryId == null) {
+			return null;
+		}
+		return categoryRepository.findById(categoryId)
+				.orElseThrow(() -> new IllegalArgumentException("Category not found"));
+	}
+
+	public record ProductRequest(String name, Long categoryId, String barcode, ProductUnit unit,
+			BigDecimal salePrice, BigDecimal costPrice, Boolean active) {
 	}
 
 }

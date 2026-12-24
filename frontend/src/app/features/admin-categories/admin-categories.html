@@ -1,0 +1,60 @@
+<section class="admin-categories">
+  <div class="toolbar">
+    <h1 class="title">Categorías</h1>
+    <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nueva categoría</button>
+  </div>
+
+  @if (panelOpen()) {
+    <form class="card panel" [formGroup]="categoryForm" (ngSubmit)="submit()" novalidate>
+      <h2 class="panel-title">
+        {{ editingCategory() ? 'Editar categoría' : 'Nueva categoría' }}
+      </h2>
+
+      <div class="field">
+        <label for="category-name">Nombre</label>
+        <input id="category-name" type="text" formControlName="name" autocomplete="off" />
+        @if (categoryForm.controls.name.touched && categoryForm.controls.name.invalid) {
+          <span class="error-text">Ingresá el nombre de la categoría.</span>
+        }
+      </div>
+
+      @if (formError()) {
+        <p class="error-text" role="alert">{{ formError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Guardando...' : 'Guardar' }}
+        </button>
+        <button class="btn btn-ghost" type="button" (click)="closePanel()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <div class="card">
+      <p class="muted">Cargando categorías...</p>
+    </div>
+  } @else if (error()) {
+    <div class="card error-card">
+      <p class="error-text" role="alert">{{ error() }}</p>
+      <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
+    </div>
+  } @else if (categories().length === 0) {
+    <div class="card empty-card">
+      <p>Todavía no hay categorías.</p>
+      <p class="muted">Usá «Nueva categoría» para crear la primera.</p>
+    </div>
+  } @else {
+    <ul class="categories-list">
+      @for (category of categories(); track category.id) {
+        <li class="card category-card">
+          <div class="category-header">
+            <h2 class="category-name">{{ category.name }}</h2>
+            <button class="btn btn-ghost" type="button" (click)="openEdit(category)">Editar</button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

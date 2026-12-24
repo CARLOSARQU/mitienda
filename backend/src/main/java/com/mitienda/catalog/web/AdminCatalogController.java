@@ -3,6 +3,7 @@ package com.mitienda.catalog.web;
 import java.util.List;
 
 import com.mitienda.catalog.domain.CatalogProduct;
+import com.mitienda.catalog.domain.Category;
 import com.mitienda.catalog.service.CatalogProductService;
 import com.mitienda.catalog.service.CatalogProductService.CatalogProductRequest;
 import jakarta.validation.Valid;
@@ -47,18 +48,23 @@ public class AdminCatalogController {
 	}
 
 	private static CatalogProductRequest toRequest(CatalogProductBody body) {
-		return new CatalogProductRequest(body.barcode(), body.name(), body.category());
+		return new CatalogProductRequest(body.barcode(), body.name(), body.categoryId());
 	}
 
 	private static CatalogProductResponse toResponse(CatalogProduct product) {
-		return new CatalogProductResponse(product.getId(), product.getBarcode(), product.getName(),
-				product.getCategory());
+		Category category = product.getCategory();
+		CategoryResponse categoryResponse = category == null ? null
+				: new CategoryResponse(category.getId(), category.getName());
+		return new CatalogProductResponse(product.getId(), product.getBarcode(), product.getName(), categoryResponse);
 	}
 
-	public record CatalogProductBody(String barcode, @NotBlank String name, String category) {
+	public record CatalogProductBody(String barcode, @NotBlank String name, Long categoryId) {
 	}
 
-	public record CatalogProductResponse(long id, String barcode, String name, String category) {
+	public record CatalogProductResponse(long id, String barcode, String name, CategoryResponse category) {
+	}
+
+	public record CategoryResponse(long id, String name) {
 	}
 
 }

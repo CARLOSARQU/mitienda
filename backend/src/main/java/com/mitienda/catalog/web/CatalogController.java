@@ -3,7 +3,9 @@ package com.mitienda.catalog.web;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.mitienda.catalog.domain.Category;
 import com.mitienda.catalog.domain.Product;
+import com.mitienda.catalog.domain.ProductUnit;
 import com.mitienda.catalog.service.CatalogService;
 import com.mitienda.catalog.service.CatalogService.ProductRequest;
 import jakarta.validation.Valid;
@@ -58,20 +60,26 @@ public class CatalogController {
 	}
 
 	private static ProductRequest toRequest(ProductBody body) {
-		return new ProductRequest(body.name(), body.category(), body.barcode(), body.salePrice(), body.costPrice(),
-				body.active());
+		return new ProductRequest(body.name(), body.categoryId(), body.barcode(), body.unit(), body.salePrice(),
+				body.costPrice(), body.active());
 	}
 
 	private static ProductResponse toResponse(Product product) {
-		return new ProductResponse(product.getId(), product.getName(), product.getCategory(), product.getBarcode(),
-				product.getSalePrice(), product.getCostPrice(), product.isActive());
+		Category category = product.getCategory();
+		CategoryResponse categoryResponse = category == null ? null
+				: new CategoryResponse(category.getId(), category.getName());
+		return new ProductResponse(product.getId(), product.getName(), categoryResponse, product.getBarcode(),
+				product.getUnit(), product.getSalePrice(), product.getCostPrice(), product.isActive());
 	}
 
-	public record ProductResponse(long id, String name, String category, String barcode, BigDecimal salePrice,
-			BigDecimal costPrice, boolean active) {
+	public record ProductResponse(long id, String name, CategoryResponse category, String barcode, ProductUnit unit,
+			BigDecimal salePrice, BigDecimal costPrice, boolean active) {
 	}
 
-	public record ProductBody(@NotBlank String name, String category, String barcode,
+	public record CategoryResponse(long id, String name) {
+	}
+
+	public record ProductBody(@NotBlank String name, Long categoryId, String barcode, ProductUnit unit,
 			@NotNull @DecimalMin("0.00") BigDecimal salePrice, @DecimalMin("0.00") BigDecimal costPrice,
 			Boolean active) {
 	}

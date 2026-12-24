@@ -169,7 +169,9 @@
             @for (product of filteredProducts(); track product.id) {
               <button class="product-option" type="button" (click)="addToCart(product)">
                 <span class="product-option-name">{{ product.name }}</span>
-                <span class="product-option-price">{{ product.salePrice | soles }}</span>
+                <span class="product-option-price"
+                  >{{ product.salePrice | soles }}{{ unitPriceSuffix(product.unit) }}</span
+                >
               </button>
             }
           </div>
@@ -195,7 +197,10 @@
                     Quitar
                   </button>
                 </div>
-                <p class="muted">Precio unitario: {{ item.product.salePrice | soles }}</p>
+                <p class="muted">
+                  Precio unitario: {{ item.product.salePrice | soles
+                  }}{{ unitPriceSuffix(item.product.unit) }}
+                </p>
                 <div class="quantity-row">
                   <button
                     class="btn btn-ghost quantity-btn"
@@ -209,10 +214,10 @@
                     class="quantity-input"
                     type="number"
                     inputmode="decimal"
-                    min="0.01"
+                    min="0.001"
                     step="any"
                     [value]="quantityValue(item)"
-                    [attr.aria-label]="'Cantidad de ' + item.product.name"
+                    [attr.aria-label]="quantityAriaLabel(item)"
                     (input)="onQuantityInput(item.product.id, $event)"
                   />
                   <button

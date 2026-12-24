@@ -62,7 +62,21 @@
 
         <div class="field">
           <label for="product-category">Categoría</label>
-          <input id="product-category" type="text" formControlName="category" autocomplete="off" />
+          <select id="product-category" formControlName="categoryId">
+            <option [ngValue]="null">Sin categoría</option>
+            @for (category of categories(); track category.id) {
+              <option [ngValue]="category.id">{{ category.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="product-unit">Unidad</label>
+          <select id="product-unit" formControlName="unit">
+            @for (unit of units; track unit) {
+              <option [value]="unit">{{ unitOptionLabel(unit) }}</option>
+            }
+          </select>
         </div>
 
         <div class="field">
@@ -205,16 +219,18 @@
               }
             </div>
             @if (product.category) {
-              <p class="muted">{{ product.category }}</p>
+              <p class="muted">{{ product.category.name }}</p>
             }
             @if (product.barcode) {
               <p class="detail">Código de barras: {{ product.barcode }}</p>
             }
-            <p class="detail">Precio: {{ product.salePrice | soles }}</p>
+            <p class="detail">
+              Precio: {{ product.salePrice | soles }}{{ unitPriceSuffix(product.unit) }}
+            </p>
             @if (isOwner() && product.costPrice !== null) {
               <p class="detail">Costo: {{ product.costPrice | soles }}</p>
             }
-            <p class="detail">Stock: {{ balanceFor(product.id) ?? '—' }}</p>
+            <p class="detail">Stock: {{ stockDisplay(product) }}</p>
             @if (isOwner()) {
               <div class="product-actions">
                 <button class="btn btn-ghost" type="button" (click)="openEdit(product)">

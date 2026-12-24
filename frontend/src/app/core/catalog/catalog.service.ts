@@ -5,11 +5,19 @@ import { environment } from '../../../environments/environment';
 
 export type StockMovementType = 'INITIAL' | 'PURCHASE' | 'ADJUSTMENT';
 
+export type ProductUnit = 'UNIT' | 'KG' | 'G' | 'L' | 'ML';
+
+export interface Category {
+  id: number;
+  name: string;
+}
+
 export interface Product {
   id: number;
   name: string;
-  category: string | null;
+  category: Category | null;
   barcode: string | null;
+  unit: ProductUnit;
   salePrice: number;
   costPrice: number | null;
   active: boolean;
@@ -17,8 +25,9 @@ export interface Product {
 
 export interface ProductInput {
   name: string;
-  category?: string | null;
+  categoryId?: number | null;
   barcode?: string | null;
+  unit?: ProductUnit;
   salePrice: number;
   costPrice?: number | null;
   active?: boolean;
@@ -28,13 +37,13 @@ export interface CatalogProduct {
   id: number;
   barcode: string;
   name: string;
-  category: string | null;
+  category: Category | null;
 }
 
 export interface CatalogProductInput {
   barcode: string;
   name: string;
-  category?: string | null;
+  categoryId?: number | null;
 }
 
 export interface StockMovementInput {
