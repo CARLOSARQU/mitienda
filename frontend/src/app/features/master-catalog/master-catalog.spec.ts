@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { environment } from '../../../environments/environment';
 import { CatalogProduct } from '../../core/catalog/catalog.service';
+import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
 import { MasterCatalog } from './master-catalog';
 
 describe('MasterCatalog', () => {
@@ -167,5 +169,61 @@ describe('MasterCatalog', () => {
 
     expect(component.productForm.controls.barcode.invalid).toBe(true);
     expect(component.panelOpen()).toBe(true);
+  });
+
+  it('opens the camera scanner and fills the barcode from a detected code', () => {
+    httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`).flush([]);
+    const component = fixture.componentInstance;
+
+    component.toggleCreate();
+    fixture.detectChanges();
+
+    const scanButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((button) => button.textContent?.trim() === 'Escanear');
+    expect(scanButton).toBeTruthy();
+    scanButton?.click();
+    fixture.detectChanges();
+
+    expect(component.scannerOpen()).toBe(true);
+    const scanner = fixture.debugElement.query(By.directive(BarcodeScanner))
+      .componentInstance as BarcodeScanner;
+    scanner.detected.emit(' 7501055300075 ');
+    fixture.detectChanges();
+
+    expect(component.scannerOpen()).toBe(false);
+    expect(component.productForm.controls.barcode.value).toBe('7501055300075');
+    expect(component.productForm.controls.barcode.valid).toBe(true);
+  });
+
+  it('closes the scanner when the user cancels', () => {
+    httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`).flush([]);
+    const component = fixture.componentInstance;
+
+    component.toggleCreate();
+    component.openScanner();
+    fixture.detectChanges();
+
+    const scanner = fixture.debugElement.query(By.directive(BarcodeScanner))
+      .componentInstance as BarcodeScanner;
+    scanner.closed.emit();
+    fixture.detectChanges();
+
+    expect(component.scannerOpen()).toBe(false);
+  });
+
+  it('prevents Enter in the barcode input from submitting the form', () => {
+    httpMock.expectOne(`${environment.apiUrl}/api/v1/admin/catalog-products`).flush([]);
+    const component = fixture.componentInstance;
+    component.toggleCreate();
+    fixture.detectChanges();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#catalog-barcode',
+    );
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    input?.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
   });
 });

@@ -13,6 +13,7 @@ import {
   CatalogProductInput,
   CatalogService,
 } from '../../core/catalog/catalog.service';
+import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
 import { extractApiError } from '../products/products';
 
 const BARCODE_PATTERN = /^\d{8,14}$/;
@@ -27,7 +28,7 @@ function validateRequiredBarcode(control: AbstractControl): ValidationErrors | n
 
 @Component({
   selector: 'app-master-catalog',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BarcodeScanner],
   templateUrl: './master-catalog.html',
   styleUrl: './master-catalog.scss',
 })
@@ -47,6 +48,7 @@ export class MasterCatalog {
   readonly editingProduct = signal<CatalogProduct | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
+  readonly scannerOpen = signal(false);
 
   readonly searchForm = this.fb.group({
     query: [''],
@@ -117,6 +119,31 @@ export class MasterCatalog {
     this.panelOpen.set(false);
     this.editingProduct.set(null);
     this.formError.set(null);
+    this.scannerOpen.set(false);
+  }
+
+  openScanner(): void {
+    this.scannerOpen.set(true);
+  }
+
+  closeScanner(): void {
+    this.scannerOpen.set(false);
+  }
+
+  onBarcodeDetected(barcode: string): void {
+    this.scannerOpen.set(false);
+    const trimmed = barcode.trim();
+    if (trimmed === '') {
+      return;
+    }
+
+    const barcodeControl = this.productForm.controls.barcode;
+    barcodeControl.setValue(trimmed);
+    barcodeControl.markAsTouched();
+  }
+
+  onBarcodeEnter(event: Event): void {
+    event.preventDefault();
   }
 
   submit(): void {

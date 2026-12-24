@@ -26,13 +26,20 @@
 
       <div class="field">
         <label for="catalog-barcode">Código de barras</label>
-        <input
-          id="catalog-barcode"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          formControlName="barcode"
-        />
+        <div class="barcode-row">
+          <input
+            id="catalog-barcode"
+            class="barcode-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            formControlName="barcode"
+            (keydown.enter)="onBarcodeEnter($event)"
+          />
+          <div class="barcode-actions">
+            <button class="btn btn-ghost" type="button" (click)="openScanner()">Escanear</button>
+          </div>
+        </div>
         @if (productForm.controls.barcode.touched && productForm.controls.barcode.invalid) {
           <span class="error-text">
             @if (productForm.controls.barcode.hasError('required')) {
@@ -68,6 +75,10 @@
         <button class="btn btn-ghost" type="button" (click)="closePanel()">Cancelar</button>
       </div>
     </form>
+  }
+
+  @if (scannerOpen()) {
+    <app-barcode-scanner (detected)="onBarcodeDetected($event)" (closed)="closeScanner()" />
   }
 
   @if (loading()) {
