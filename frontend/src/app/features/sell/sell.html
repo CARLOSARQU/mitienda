@@ -29,52 +29,57 @@
         <div class="sell-column sell-column--catalog">
           @if (usesCashDrawer()) {
             <section class="card panel cash-panel" aria-label="Caja">
-              <h2 class="panel-title">Caja</h2>
-
               @if (cashSession(); as session) {
-                <p class="status-line"><span class="chip">Caja abierta</span></p>
-                <p class="detail">Monto de apertura: {{ session.openingAmount | soles }}</p>
+                <div class="cash-head">
+                  <h2 class="panel-title">Caja</h2>
+                  <span class="chip">Caja abierta</span>
+                  <span class="detail">Monto de apertura: {{ session.openingAmount | soles }}</span>
+                </div>
 
-                <form
-                  class="cash-form"
-                  [formGroup]="closeCashForm"
-                  (ngSubmit)="submitCloseSession()"
-                  novalidate
-                >
-                  <div class="field">
-                    <label for="counted-amount">Monto contado</label>
-                    <input
-                      id="counted-amount"
-                      type="number"
-                      inputmode="decimal"
-                      min="0"
-                      max="999999999"
-                      step="0.01"
-                      formControlName="countedAmount"
-                    />
-                    @if (
-                      closeCashForm.controls.countedAmount.touched &&
-                      closeCashForm.controls.countedAmount.invalid
-                    ) {
-                      <span class="error-text">
-                        @if (closeCashForm.controls.countedAmount.hasError('max')) {
-                          {{ maxNineDigitMessage }}
-                        } @else {
-                          Ingresá un monto contado válido (mayor o igual a 0).
-                        }
-                      </span>
+                <details class="cash-close-details">
+                  <summary class="btn btn-ghost cash-close-summary">Cerrar caja</summary>
+                  <form
+                    class="cash-form"
+                    [formGroup]="closeCashForm"
+                    (ngSubmit)="submitCloseSession()"
+                    novalidate
+                  >
+                    <div class="field">
+                      <label for="counted-amount">Monto contado</label>
+                      <input
+                        id="counted-amount"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="999999999"
+                        step="0.01"
+                        formControlName="countedAmount"
+                      />
+                      @if (
+                        closeCashForm.controls.countedAmount.touched &&
+                        closeCashForm.controls.countedAmount.invalid
+                      ) {
+                        <span class="error-text">
+                          @if (closeCashForm.controls.countedAmount.hasError('max')) {
+                            {{ maxNineDigitMessage }}
+                          } @else {
+                            Ingresá un monto contado válido (mayor o igual a 0).
+                          }
+                        </span>
+                      }
+                    </div>
+
+                    @if (closeError()) {
+                      <p class="error-text" role="alert">{{ closeError() }}</p>
                     }
-                  </div>
 
-                  @if (closeError()) {
-                    <p class="error-text" role="alert">{{ closeError() }}</p>
-                  }
-
-                  <button class="btn btn-primary" type="submit" [disabled]="closing()">
-                    Cerrar caja
-                  </button>
-                </form>
+                    <button class="btn btn-primary" type="submit" [disabled]="closing()">
+                      Confirmar cierre
+                    </button>
+                  </form>
+                </details>
               } @else {
+                <h2 class="panel-title">Caja</h2>
                 <p class="status-line"><span class="chip">Caja cerrada</span></p>
 
                 @if (closeResult(); as result) {

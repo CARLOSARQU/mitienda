@@ -127,6 +127,49 @@
   background: var(--color-background);
 }
 
+.cash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.cash-close-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.cash-close-summary {
+  align-self: flex-start;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.cash-close-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cash-close-summary::after {
+  content: '▾';
+  font-size: 0.75rem;
+  transition: transform 0.15s ease;
+}
+
+.cash-close-details[open] .cash-close-summary::after {
+  transform: rotate(180deg);
+}
+
+.cash-close-details .cash-form {
+  margin-block-start: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cash-close-summary::after {
+    transition: none;
+  }
+}
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));

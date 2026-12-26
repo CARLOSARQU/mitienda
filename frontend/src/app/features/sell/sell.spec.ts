@@ -193,6 +193,17 @@ describe('Sell', () => {
     fixture.detectChanges();
   }
 
+  function openCloseCashDetails(): void {
+    const details = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      '.cash-close-details',
+    );
+    if (details === null) {
+      throw new Error('Close cash details not found');
+    }
+    details.open = true;
+    fixture.detectChanges();
+  }
+
   it('shows a prompt when no shop is selected', () => {
     createComponent(null);
 
@@ -556,12 +567,31 @@ describe('Sell', () => {
     expect(text()).not.toContain('Caja cerrada');
   });
 
+  it('keeps the close cash form collapsed while the session is open', () => {
+    createComponent();
+    flushShopLoad();
+
+    const details = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      '.cash-close-details',
+    );
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+    expect(buttonByText('Cerrar caja')).toBeUndefined();
+    expect(buttonByText('Confirmar cierre')).toBeTruthy();
+
+    const summary = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.cash-close-summary',
+    );
+    expect(summary?.textContent?.trim()).toBe('Cerrar caja');
+  });
+
   it('closes the cash session with the counted amount and shows the difference', () => {
     createComponent();
     flushShopLoad();
 
+    openCloseCashDetails();
     setInputValue('#counted-amount', '90');
-    buttonByText('Cerrar caja')!.click();
+    buttonByText('Confirmar cierre')!.click();
     fixture.detectChanges();
 
     const request = httpMock.expectOne(
@@ -605,7 +635,8 @@ describe('Sell', () => {
     flushShopLoad();
 
     setInputValue('#counted-amount', '50');
-    buttonByText('Cerrar caja')!.click();
+    openCloseCashDetails();
+    buttonByText('Confirmar cierre')!.click();
     fixture.detectChanges();
 
     const request = httpMock.expectOne(
@@ -720,7 +751,8 @@ describe('Sell', () => {
     expect(input?.max).toBe('999999999');
 
     setInputValue('#counted-amount', '9999999999');
-    buttonByText('Cerrar caja')!.click();
+    openCloseCashDetails();
+    buttonByText('Confirmar cierre')!.click();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.closeCashForm.controls.countedAmount.hasError('max')).toBe(
