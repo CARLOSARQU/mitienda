@@ -52,75 +52,79 @@
           }
         </div>
 
-        <div class="field">
-          <label for="product-name">Nombre</label>
-          <input id="product-name" type="text" formControlName="name" autocomplete="off" />
-          @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
-            <span class="error-text">Ingresá el nombre del producto.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label for="product-category">Categoría</label>
-          <select id="product-category" formControlName="categoryId">
-            <option [ngValue]="null">Sin categoría</option>
-            @for (category of categories(); track category.id) {
-              <option [ngValue]="category.id">{{ category.name }}</option>
+        <div class="form-grid">
+          <div class="field">
+            <label for="product-name">Nombre</label>
+            <input id="product-name" type="text" formControlName="name" autocomplete="off" />
+            @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
+              <span class="error-text">Ingresá el nombre del producto.</span>
             }
-          </select>
-        </div>
+          </div>
 
-        <div class="field">
-          <label for="product-unit">Unidad</label>
-          <select id="product-unit" formControlName="unit">
-            @for (unit of units; track unit) {
-              <option [value]="unit">{{ unitOptionLabel(unit) }}</option>
+          <div class="field">
+            <label for="product-category">Categoría</label>
+            <select id="product-category" formControlName="categoryId">
+              <option [ngValue]="null">Sin categoría</option>
+              @for (category of categories(); track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="product-unit">Unidad</label>
+            <select id="product-unit" formControlName="unit">
+              @for (unit of units; track unit) {
+                <option [value]="unit">{{ unitOptionLabel(unit) }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="product-sale-price">Precio de venta</label>
+            <input
+              id="product-sale-price"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [attr.max]="999999999"
+              step="0.01"
+              formControlName="salePrice"
+            />
+            @if (productForm.controls.salePrice.touched && productForm.controls.salePrice.invalid) {
+              <span class="error-text">
+                @if (productForm.controls.salePrice.hasError('required')) {
+                  Ingresá el precio de venta.
+                } @else if (productForm.controls.salePrice.hasError('min')) {
+                  El precio de venta no puede ser negativo.
+                } @else {
+                  El precio admite hasta 9 dígitos enteros y 2 decimales.
+                }
+              </span>
             }
-          </select>
-        </div>
+          </div>
 
-        <div class="field">
-          <label for="product-sale-price">Precio de venta</label>
-          <input
-            id="product-sale-price"
-            type="number"
-            inputmode="decimal"
-            min="0"
-            step="0.01"
-            formControlName="salePrice"
-          />
-          @if (productForm.controls.salePrice.touched && productForm.controls.salePrice.invalid) {
-            <span class="error-text">
-              @if (productForm.controls.salePrice.hasError('required')) {
-                Ingresá el precio de venta.
-              } @else if (productForm.controls.salePrice.hasError('min')) {
-                El precio de venta no puede ser negativo.
-              } @else {
-                El precio de venta admite hasta dos decimales.
-              }
-            </span>
-          }
-        </div>
-
-        <div class="field">
-          <label for="product-cost-price">Precio de costo</label>
-          <input
-            id="product-cost-price"
-            type="number"
-            inputmode="decimal"
-            min="0"
-            step="0.01"
-            formControlName="costPrice"
-          />
-          @if (productForm.controls.costPrice.touched && productForm.controls.costPrice.invalid) {
-            <span class="error-text">
-              @if (productForm.controls.costPrice.hasError('min')) {
-                El precio de costo no puede ser negativo.
-              } @else {
-                El precio de costo admite hasta dos decimales.
-              }
-            </span>
-          }
+          <div class="field">
+            <label for="product-cost-price">Precio de costo</label>
+            <input
+              id="product-cost-price"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [attr.max]="999999999"
+              step="0.01"
+              formControlName="costPrice"
+            />
+            @if (productForm.controls.costPrice.touched && productForm.controls.costPrice.invalid) {
+              <span class="error-text">
+                @if (productForm.controls.costPrice.hasError('min')) {
+                  El precio de costo no puede ser negativo.
+                } @else {
+                  El precio admite hasta 9 dígitos enteros y 2 decimales.
+                }
+              </span>
+            }
+          </div>
         </div>
 
         @if (editingProduct()) {
@@ -153,31 +157,37 @@
       <form class="card panel" [formGroup]="movementForm" (ngSubmit)="submitMovement()" novalidate>
         <h2 class="panel-title">Movimiento de stock: {{ target.name }}</h2>
 
-        <div class="field">
-          <label for="movement-type">Tipo</label>
-          <select id="movement-type" formControlName="movementType" (change)="clearMovementError()">
-            <option value="INITIAL">Inicial</option>
-            <option value="PURCHASE">Compra</option>
-            <option value="ADJUSTMENT">Ajuste</option>
-          </select>
-        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="movement-type">Tipo</label>
+            <select
+              id="movement-type"
+              formControlName="movementType"
+              (change)="clearMovementError()"
+            >
+              <option value="INITIAL">Inicial</option>
+              <option value="PURCHASE">Compra</option>
+              <option value="ADJUSTMENT">Ajuste</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="movement-quantity">Cantidad</label>
-          <input
-            id="movement-quantity"
-            type="number"
-            inputmode="decimal"
-            step="any"
-            formControlName="quantity"
-            (input)="clearMovementError()"
-          />
-          <span class="hint">Para Ajuste podés usar una cantidad negativa</span>
-        </div>
+          <div class="field">
+            <label for="movement-quantity">Cantidad</label>
+            <input
+              id="movement-quantity"
+              type="number"
+              inputmode="decimal"
+              step="any"
+              formControlName="quantity"
+              (input)="clearMovementError()"
+            />
+            <span class="hint">Para Ajuste podés usar una cantidad negativa</span>
+          </div>
 
-        <div class="field">
-          <label for="movement-note">Nota</label>
-          <input id="movement-note" type="text" formControlName="note" autocomplete="off" />
+          <div class="field field--full">
+            <label for="movement-note">Nota</label>
+            <input id="movement-note" type="text" formControlName="note" autocomplete="off" />
+          </div>
         </div>
 
         @if (movementError()) {
@@ -211,7 +221,7 @@
     } @else {
       <ul class="product-list">
         @for (product of products(); track product.id) {
-          <li class="card product-card">
+          <li class="card product-card" [class.product-card--inactive]="!product.active">
             <div class="product-header">
               <h2 class="product-name">{{ product.name }}</h2>
               @if (!product.active) {
@@ -219,18 +229,18 @@
               }
             </div>
             @if (product.category) {
-              <p class="muted">{{ product.category.name }}</p>
+              <p class="muted category-name">{{ product.category.name }}</p>
             }
             @if (product.barcode) {
-              <p class="detail">Código de barras: {{ product.barcode }}</p>
+              <p class="detail barcode-detail">Código de barras: {{ product.barcode }}</p>
             }
-            <p class="detail">
+            <p class="price">
               Precio: {{ product.salePrice | soles }}{{ unitPriceSuffix(product.unit) }}
             </p>
             @if (isOwner() && product.costPrice !== null) {
               <p class="detail">Costo: {{ product.costPrice | soles }}</p>
             }
-            <p class="detail">Stock: {{ stockDisplay(product) }}</p>
+            <p class="detail stock-detail">Stock: {{ stockDisplay(product) }}</p>
             @if (isOwner()) {
               <div class="product-actions">
                 <button class="btn btn-ghost" type="button" (click)="openEdit(product)">

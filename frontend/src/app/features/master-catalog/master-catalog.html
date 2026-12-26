@@ -1,116 +1,124 @@
 <section class="master-catalog">
-  <div class="toolbar">
-    <h1 class="title">Catálogo maestro</h1>
-    <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nuevo producto</button>
-  </div>
-
-  <form class="search-bar" [formGroup]="searchForm" (ngSubmit)="search()" novalidate>
-    <div class="field search-field">
-      <label for="catalog-query">Buscar</label>
-      <input
-        id="catalog-query"
-        type="text"
-        formControlName="query"
-        autocomplete="off"
-        placeholder="Código de barras o nombre"
-      />
+  <div class="catalog-layout">
+    <div class="page-header">
+      <h1 class="page-title">Catálogo maestro</h1>
+      <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nuevo producto</button>
     </div>
-    <button class="btn btn-primary" type="submit">Buscar</button>
-  </form>
 
-  @if (panelOpen()) {
-    <form class="card panel" [formGroup]="productForm" (ngSubmit)="submit()" novalidate>
-      <h2 class="panel-title">
-        {{ editingProduct() ? 'Editar producto del catálogo' : 'Nuevo producto del catálogo' }}
-      </h2>
+    <form class="search-bar" [formGroup]="searchForm" (ngSubmit)="search()" novalidate>
+      <div class="field search-field">
+        <label for="catalog-query">Buscar</label>
+        <input
+          id="catalog-query"
+          type="text"
+          formControlName="query"
+          autocomplete="off"
+          placeholder="Código de barras o nombre"
+        />
+      </div>
+      <button class="btn btn-primary" type="submit">Buscar</button>
+    </form>
 
-      <div class="field">
-        <label for="catalog-barcode">Código de barras</label>
-        <div class="barcode-row">
-          <input
-            id="catalog-barcode"
-            class="barcode-input"
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            formControlName="barcode"
-            (keydown.enter)="onBarcodeEnter($event)"
-          />
-          <div class="barcode-actions">
-            <button class="btn btn-ghost" type="button" (click)="openScanner()">Escanear</button>
+    @if (panelOpen()) {
+      <form class="card panel" [formGroup]="productForm" (ngSubmit)="submit()" novalidate>
+        <h2 class="panel-title">
+          {{ editingProduct() ? 'Editar producto del catálogo' : 'Nuevo producto del catálogo' }}
+        </h2>
+
+        <div class="field-grid">
+          <div class="field field-wide">
+            <label for="catalog-barcode">Código de barras</label>
+            <div class="barcode-row">
+              <input
+                id="catalog-barcode"
+                class="barcode-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                formControlName="barcode"
+                (keydown.enter)="onBarcodeEnter($event)"
+              />
+              <div class="barcode-actions">
+                <button class="btn btn-ghost" type="button" (click)="openScanner()">
+                  Escanear
+                </button>
+              </div>
+            </div>
+            @if (productForm.controls.barcode.touched && productForm.controls.barcode.invalid) {
+              <span class="error-text">
+                @if (productForm.controls.barcode.hasError('required')) {
+                  Ingresá el código de barras.
+                } @else {
+                  El código de barras debe tener entre 8 y 14 dígitos.
+                }
+              </span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="catalog-name">Nombre</label>
+            <input id="catalog-name" type="text" formControlName="name" autocomplete="off" />
+            @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
+              <span class="error-text">Ingresá el nombre del producto.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="catalog-category">Categoría</label>
+            <select id="catalog-category" formControlName="categoryId">
+              <option [ngValue]="null">Sin categoría</option>
+              @for (category of categories(); track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
           </div>
         </div>
-        @if (productForm.controls.barcode.touched && productForm.controls.barcode.invalid) {
-          <span class="error-text">
-            @if (productForm.controls.barcode.hasError('required')) {
-              Ingresá el código de barras.
-            } @else {
-              El código de barras debe tener entre 8 y 14 dígitos.
-            }
-          </span>
+
+        @if (formError()) {
+          <p class="error-text" role="alert">{{ formError() }}</p>
         }
-      </div>
 
-      <div class="field">
-        <label for="catalog-name">Nombre</label>
-        <input id="catalog-name" type="text" formControlName="name" autocomplete="off" />
-        @if (productForm.controls.name.touched && productForm.controls.name.invalid) {
-          <span class="error-text">Ingresá el nombre del producto.</span>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="closePanel()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (loading()) {
+      <div class="card state-card" role="status">
+        <p class="muted">Cargando productos del catálogo...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card state-card error-card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+      </div>
+    } @else if (products().length === 0) {
+      <div class="card state-card empty-card">
+        <p>Todavía no hay productos en el catálogo maestro.</p>
+        <p class="muted">Usá «Nuevo producto» para crear el primero.</p>
+      </div>
+    } @else {
+      <ul class="catalog-list">
+        @for (product of products(); track product.id) {
+          <li class="card catalog-card">
+            <h2 class="catalog-name">{{ product.name }}</h2>
+            <p class="detail">Código de barras: {{ product.barcode }}</p>
+            <p class="muted">Categoría: {{ product.category?.name ?? '—' }}</p>
+            <div class="catalog-actions">
+              <button class="btn btn-ghost" type="button" (click)="openEdit(product)">
+                Editar
+              </button>
+            </div>
+          </li>
         }
-      </div>
-
-      <div class="field">
-        <label for="catalog-category">Categoría</label>
-        <select id="catalog-category" formControlName="categoryId">
-          <option [ngValue]="null">Sin categoría</option>
-          @for (category of categories(); track category.id) {
-            <option [ngValue]="category.id">{{ category.name }}</option>
-          }
-        </select>
-      </div>
-
-      @if (formError()) {
-        <p class="error-text" role="alert">{{ formError() }}</p>
-      }
-
-      <div class="form-actions">
-        <button class="btn btn-primary" type="submit" [disabled]="saving()">
-          {{ saving() ? 'Guardando...' : 'Guardar' }}
-        </button>
-        <button class="btn btn-ghost" type="button" (click)="closePanel()">Cancelar</button>
-      </div>
-    </form>
-  }
+      </ul>
+    }
+  </div>
 
   @if (scannerOpen()) {
     <app-barcode-scanner (detected)="onBarcodeDetected($event)" (closed)="closeScanner()" />
-  }
-
-  @if (loading()) {
-    <div class="card">
-      <p class="muted">Cargando productos del catálogo...</p>
-    </div>
-  } @else if (error()) {
-    <div class="card">
-      <p class="error-text" role="alert">{{ error() }}</p>
-    </div>
-  } @else if (products().length === 0) {
-    <div class="card empty-card">
-      <p>Todavía no hay productos en el catálogo maestro.</p>
-      <p class="muted">Usá «Nuevo producto» para crear el primero.</p>
-    </div>
-  } @else {
-    <ul class="catalog-list">
-      @for (product of products(); track product.id) {
-        <li class="card catalog-card">
-          <h2 class="catalog-name">{{ product.name }}</h2>
-          <p class="detail">Código de barras: {{ product.barcode }}</p>
-          <p class="muted">Categoría: {{ product.category?.name ?? '—' }}</p>
-          <div class="catalog-actions">
-            <button class="btn btn-ghost" type="button" (click)="openEdit(product)">Editar</button>
-          </div>
-        </li>
-      }
-    </ul>
   }
 </section>

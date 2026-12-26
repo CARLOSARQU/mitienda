@@ -16,6 +16,11 @@ import {
 import { Shop, ShopContextService } from '../../core/shop/shop-context.service';
 import { ShopService } from '../../core/shop/shop.service';
 import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
+import {
+  MAX_NINE_DIGIT_MESSAGE,
+  MAX_NINE_DIGIT_VALUE,
+  exceedsNineDigits,
+} from '../../shared/input-limits';
 import { SolesPipe } from '../../shared/soles.pipe';
 import { extractApiError } from '../products/products';
 
@@ -23,6 +28,8 @@ export interface CartItem {
   product: Product;
   quantity: number;
 }
+
+const QUANTITY_LIMIT_MESSAGE = 'La cantidad admite hasta 9 dígitos.';
 
 interface ShopLoadView {
   shop: Shop;
@@ -98,16 +105,24 @@ export class Sell {
   });
 
   readonly openCashForm = this.fb.group({
-    openingAmount: [null as number | null, [Validators.required, Validators.min(0)]],
+    openingAmount: [
+      null as number | null,
+      [Validators.required, Validators.min(0), Validators.max(MAX_NINE_DIGIT_VALUE)],
+    ],
   });
 
   readonly closeCashForm = this.fb.group({
-    countedAmount: [null as number | null, [Validators.required, Validators.min(0)]],
+    countedAmount: [
+      null as number | null,
+      [Validators.required, Validators.min(0), Validators.max(MAX_NINE_DIGIT_VALUE)],
+    ],
   });
 
   readonly usesCashDrawer = computed(() => this.shop()?.usesCashDrawer === true);
 
   readonly unitPriceSuffix = unitPriceSuffix;
+  readonly maxNineDigitMessage = MAX_NINE_DIGIT_MESSAGE;
+  readonly quantityLimitMessage = QUANTITY_LIMIT_MESSAGE;
 
   readonly activeCustomers = computed(() => this.customers().filter((customer) => customer.active));
 
@@ -120,8 +135,15 @@ export class Sell {
     return products.filter((product) => product.name.toLowerCase().includes(query));
   });
 
+  readonly hasExceededQuantity = computed(() =>
+    this.cart().some((item) => exceedsNineDigits(item.quantity)),
+  );
+
   readonly hasInvalidQuantity = computed(() =>
-    this.cart().some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0),
+    this.cart().some(
+      (item) =>
+        !Number.isFinite(item.quantity) || item.quantity <= 0 || exceedsNineDigits(item.quantity),
+    ),
   );
 
   readonly total = computed(() =>
@@ -368,7 +390,11 @@ export class Sell {
     }
 
     if (this.hasInvalidQuantity()) {
-      this.saleError.set('Revisá las cantidades del carrito: deben ser mayores a 0.');
+      this.saleError.set(
+        this.hasExceededQuantity()
+          ? this.quantityLimitMessage
+          : 'Revisá las cantidades del carrito: deben ser mayores a 0.',
+      );
       return;
     }
 

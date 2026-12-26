@@ -650,4 +650,83 @@ describe('Sell', () => {
     expect(text()).toContain('Product is not active');
     expect(fixture.componentInstance.cart()).toHaveLength(1);
   });
+
+  it('shows a message and blocks submit when a cart quantity has more than 9 integer digits', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.quantity-input',
+    );
+    expect(input?.max).toBe('999999999');
+
+    setInputValue('.quantity-input', '1000000000');
+
+    expect(text()).toContain('La cantidad admite hasta 9 dígitos.');
+    expect(buttonByText('Registrar venta')!.disabled).toBe(true);
+
+    fixture.componentInstance.submitSale();
+    httpMock.expectNone(`${environment.apiUrl}/api/v1/shops/1/sales`);
+    expect(fixture.componentInstance.saleError()).toBe('La cantidad admite hasta 9 dígitos.');
+
+    setInputValue('.quantity-input', '999999999');
+    expect(buttonByText('Registrar venta')!.disabled).toBe(false);
+  });
+
+  it('rejects an opening amount over 9 digits and accepts 999999999', () => {
+    createComponent();
+    flushShopLoad({ session: null });
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#opening-amount',
+    );
+    expect(input?.max).toBe('999999999');
+
+    setInputValue('#opening-amount', '9999999999');
+    expect(fixture.componentInstance.openCashForm.controls.openingAmount.hasError('max')).toBe(
+      true,
+    );
+
+    buttonByText('Abrir caja')!.click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El monto admite hasta 9 dígitos.');
+    httpMock.expectNone(`${environment.apiUrl}/api/v1/shops/1/cash-sessions`);
+
+    setInputValue('#opening-amount', '999999999');
+    expect(fixture.componentInstance.openCashForm.controls.openingAmount.valid).toBe(true);
+
+    buttonByText('Abrir caja')!.click();
+    fixture.detectChanges();
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/shops/1/cash-sessions`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ openingAmount: 999999999 });
+    request.flush(openSession);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Caja abierta');
+  });
+
+  it('rejects a counted amount over 9 digits', () => {
+    createComponent();
+    flushShopLoad();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#counted-amount',
+    );
+    expect(input?.max).toBe('999999999');
+
+    setInputValue('#counted-amount', '9999999999');
+    buttonByText('Cerrar caja')!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.closeCashForm.controls.countedAmount.hasError('max')).toBe(
+      true,
+    );
+    expect(text()).toContain('El monto admite hasta 9 dígitos.');
+    httpMock.expectNone(`${environment.apiUrl}/api/v1/shops/1/cash-sessions/3/close`);
+  });
 });

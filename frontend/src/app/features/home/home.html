@@ -10,25 +10,27 @@
     </article>
   } @else if (currentUser() !== null) {
     @if (selectedShopId() === null) {
-      <div class="card empty-card">
+      <div class="card state-card empty-card">
         <p>Elegí una tienda para empezar.</p>
       </div>
     } @else if (loading()) {
-      <div class="card">
+      <div class="card state-card" role="status">
         <p class="muted">Cargando tienda...</p>
       </div>
     } @else if (error()) {
-      <div class="card">
+      <div class="card state-card error-card">
         <p class="error-text" role="alert">{{ error() }}</p>
       </div>
     } @else if (shop(); as currentShop) {
       <article class="card shop-card">
         <h1 class="shop-name">{{ currentShop.name }}</h1>
-        <p class="detail"><strong>Dirección:</strong> {{ currentShop.address }}</p>
-        <p class="detail"><strong>Teléfono:</strong> {{ currentShop.phone }}</p>
-        <p class="detail">
-          <strong>Caja:</strong> {{ currentShop.usesCashDrawer ? 'Sí' : 'No' }}
-        </p>
+        <div class="shop-details">
+          <p class="detail"><strong>Dirección:</strong> {{ currentShop.address }}</p>
+          <p class="detail"><strong>Teléfono:</strong> {{ currentShop.phone }}</p>
+          <p class="detail">
+            <strong>Caja:</strong> {{ currentShop.usesCashDrawer ? 'Sí' : 'No' }}
+          </p>
+        </div>
       </article>
     }
   }

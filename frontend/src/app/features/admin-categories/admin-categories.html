@@ -1,6 +1,6 @@
 <section class="admin-categories">
-  <div class="toolbar">
-    <h1 class="title">Categorías</h1>
+  <div class="page-header">
+    <h1 class="page-title">Categorías</h1>
     <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nueva categoría</button>
   </div>
 
@@ -32,16 +32,16 @@
   }
 
   @if (loading()) {
-    <div class="card">
+    <div class="card state-card" role="status">
       <p class="muted">Cargando categorías...</p>
     </div>
   } @else if (error()) {
-    <div class="card error-card">
+    <div class="card state-card error-card">
       <p class="error-text" role="alert">{{ error() }}</p>
       <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
     </div>
   } @else if (categories().length === 0) {
-    <div class="card empty-card">
+    <div class="card state-card empty-card">
       <p>Todavía no hay categorías.</p>
       <p class="muted">Usá «Nueva categoría» para crear la primera.</p>
     </div>

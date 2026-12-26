@@ -27,12 +27,14 @@ import {
 } from '../../core/catalog/product-units';
 import { ShopContextService } from '../../core/shop/shop-context.service';
 import { BarcodeScanner } from '../../shared/barcode-scanner/barcode-scanner';
+import { exceedsNineDigits } from '../../shared/input-limits';
 import { SolesPipe } from '../../shared/soles.pipe';
 
 export { unitLongLabel, unitShortLabel } from '../../core/catalog/product-units';
 
-const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
+const PRICE_PATTERN = /^\d{1,9}(\.\d{1,2})?$/;
 const BARCODE_PATTERN = /^\d{8,14}$/;
+const MOVEMENT_QUANTITY_LIMIT_MESSAGE = 'La cantidad admite hasta 9 dígitos.';
 const DEFAULT_ERROR_MESSAGE = 'No se pudo completar la operación.';
 
 function validateBarcode(control: AbstractControl): ValidationErrors | null {
@@ -500,8 +502,11 @@ export class Products {
   }
 
   private validateMovement(type: StockMovementType, quantity: number | null): string | null {
-    if (quantity === null || quantity === undefined || Number.isNaN(quantity)) {
+    if (quantity === null || quantity === undefined || !Number.isFinite(quantity)) {
       return 'Ingresá una cantidad.';
+    }
+    if (exceedsNineDigits(quantity)) {
+      return MOVEMENT_QUANTITY_LIMIT_MESSAGE;
     }
     if (type === 'ADJUSTMENT') {
       return quantity === 0 ? 'Para Ajuste la cantidad debe ser distinta de 0.' : null;

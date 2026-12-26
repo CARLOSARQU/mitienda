@@ -1,43 +1,83 @@
 .home {
-  display: block;
-}
-
-.empty-card p,
-.muted {
-  margin: 0;
-  color: var(--color-muted);
-}
-
-.shop-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 1rem;
+  container: home / inline-size;
 }
 
 .superadmin-card {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  padding: 1.5rem;
+  border-color: rgba(14, 122, 95, 0.24);
+  background: linear-gradient(155deg, var(--color-surface) 35%, var(--color-primary-soft) 140%);
+  box-shadow: var(--shadow-md);
 }
 
-.admin-links {
+.shop-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-md);
 }
 
 .shop-name {
-  margin: 0 0 0.25rem;
-  font-size: 1.375rem;
-  line-height: 1.25;
+  margin: 0;
+  color: var(--color-text);
+  font-size: clamp(1.375rem, 1.05rem + 1.4vw, 1.875rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.admin-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.admin-links .btn {
+  min-block-size: 4.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  font-size: 1.0625rem;
+}
+
+.shop-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.625rem;
 }
 
 .detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
   margin: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
   overflow-wrap: anywhere;
 }
 
 .detail strong {
   color: var(--color-muted);
+  font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.empty-card {
+  justify-content: center;
+  min-height: 9rem;
+}
+
+@container home (inline-size > 40rem) {
+  .superadmin-card,
+  .shop-card {
+    padding: 2rem;
+  }
 }

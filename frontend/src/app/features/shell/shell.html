@@ -52,22 +52,49 @@
         class="nav-link"
         routerLink="/"
         routerLinkActive="active"
+        ariaCurrentWhenActive="page"
         [routerLinkActiveOptions]="{ exact: true }"
       >
         Inicio
       </a>
       @if (user() !== null) {
         @if (isSuperadmin()) {
-          <a class="nav-link" routerLink="/admin/catalog" routerLinkActive="active"
+          <a
+            class="nav-link"
+            routerLink="/admin/catalog"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
             >Catálogo maestro</a
           >
-          <a class="nav-link" routerLink="/admin/shops" routerLinkActive="active">Tiendas</a>
-          <a class="nav-link" routerLink="/admin/categories" routerLinkActive="active"
+          <a
+            class="nav-link"
+            routerLink="/admin/shops"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Tiendas</a
+          >
+          <a
+            class="nav-link"
+            routerLink="/admin/categories"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
             >Categorías</a
           >
         } @else {
-          <a class="nav-link" routerLink="/sell" routerLinkActive="active">Vender</a>
-          <a class="nav-link" routerLink="/products" routerLinkActive="active">Productos</a>
+          <a
+            class="nav-link"
+            routerLink="/sell"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Vender</a
+          >
+          <a
+            class="nav-link"
+            routerLink="/products"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Productos</a
+          >
         }
       }
     </div>

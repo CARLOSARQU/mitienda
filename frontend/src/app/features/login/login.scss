@@ -1,38 +1,61 @@
 .login-page {
-  min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  min-height: 100dvh;
+  padding: max(1.25rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+    max(1.25rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
 }
 
-.login-card {
-  width: 100%;
-  max-width: 380px;
-  padding: 1.5rem;
+.login-layout {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 25rem;
+  container: login / inline-size;
 }
 
 .login-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
   text-align: center;
 }
 
 .brand {
   margin: 0;
   color: var(--color-primary);
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: clamp(2rem, 1.6rem + 2vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 .subtitle {
-  margin: 0.25rem 0 0;
+  margin: 0;
   color: var(--color-muted);
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
-.btn-primary {
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   width: 100%;
+  padding: 1.5rem;
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.login-submit {
+  width: 100%;
+  min-block-size: max(44px, var(--tap-target));
+  margin-top: 0.25rem;
+}
+
+@container login (inline-size > 23rem) {
+  .login-card {
+    padding: 1.9rem;
+  }
 }
