@@ -1,0 +1,272 @@
+<section class="bottles">
+  @if (selectedShopId() === null) {
+    <div class="card empty-card">
+      <p>Elegí una tienda para empezar.</p>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <h1 class="title">Botellas</h1>
+    </div>
+
+    @if (loading() && customers().length === 0) {
+      <div class="card state-card" role="status">
+        <p class="muted">Cargando clientes...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card state-card error-card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+        <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
+      </div>
+    } @else if (customers().length === 0) {
+      <div class="card state-card empty-card">
+        <p>Todavía no hay clientes.</p>
+        <p class="muted">Los clientes se crean en Fiados para registrar botellas.</p>
+      </div>
+    } @else {
+      <div class="bottles-layout" [class.bottles-layout--detail]="selectedCustomer() !== null">
+        <div class="customers-column">
+          <ul class="customers-list">
+            @for (customer of customers(); track customer.id) {
+              <li class="card customer-card">
+                <div class="customer-header">
+                  <h2 class="customer-name">{{ customer.name }}</h2>
+                </div>
+
+                @if (customer.phone) {
+                  <p class="customer-phone">{{ customer.phone }}</p>
+                }
+
+                <p
+                  class="customer-holdings"
+                  [class.customer-holdings--empty]="hasNoHoldings(customer.id)"
+                >
+                  {{ holdingsFor(customer.id) }}
+                </p>
+
+                <div class="customer-actions">
+                  <button
+                    class="btn btn-ghost"
+                    type="button"
+                    [class.btn-selected]="selectedCustomerId() === customer.id"
+                    (click)="selectCustomer(customer)"
+                  >
+                    Ver cuenta
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+
+        @if (selectedCustomer(); as customer) {
+          <aside class="card detail-panel" aria-label="Cuenta de botellas del cliente">
+            <div class="detail-header">
+              <div>
+                <h2 class="panel-title">{{ customer.name }}</h2>
+                @if (customer.phone) {
+                  <p class="detail-phone">{{ customer.phone }}</p>
+                } @else {
+                  <p class="muted">Sin teléfono</p>
+                }
+              </div>
+            </div>
+
+            @if (detailLoading() && detailBalance() === null) {
+              <div class="card state-card" role="status">
+                <p class="muted">Cargando cuenta...</p>
+              </div>
+            } @else if (detailError()) {
+              <div class="card state-card error-card">
+                <p class="error-text" role="alert">{{ detailError() }}</p>
+                <button class="btn btn-ghost" type="button" (click)="reloadDetail()">
+                  Reintentar
+                </button>
+              </div>
+            } @else if (detailBalance(); as balance) {
+              <div class="balance-box">
+                <p class="balance">
+                  Botellas en poder: {{ bottleCountLabel(balance.bottlesHeld) }}
+                </p>
+                <p class="balance">Depósito retenido: {{ balance.depositHeld | soles }}</p>
+                @if (balance.bottlesHeld === 0 && balance.depositHeld === 0) {
+                  <p class="muted">No tiene botellas ni depósito con la tienda.</p>
+                }
+              </div>
+
+              @if (movementSuccess()) {
+                <div class="success-banner" role="status">
+                  <p class="success-text">{{ movementSuccess() }}</p>
+                </div>
+              }
+
+              <div class="detail-section">
+                <h3 class="section-title">Registrar movimiento</h3>
+                <form
+                  class="movement-form"
+                  [formGroup]="movementForm"
+                  (ngSubmit)="submitMovement()"
+                  novalidate
+                >
+                  <fieldset class="segmented-field">
+                    <legend>Tipo de movimiento</legend>
+                    <div class="segmented">
+                      <label class="segment">
+                        <input
+                          type="radio"
+                          name="bottle-movement-type"
+                          value="OUT"
+                          [checked]="movementType() === 'OUT'"
+                          (change)="setMovementType('OUT')"
+                        />
+                        <span>Entrega</span>
+                      </label>
+                      <label class="segment">
+                        <input
+                          type="radio"
+                          name="bottle-movement-type"
+                          value="RETURNED"
+                          [checked]="movementType() === 'RETURNED'"
+                          (change)="setMovementType('RETURNED')"
+                        />
+                        <span>Devolución</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="bottle-qty">Cantidad</label>
+                      <input
+                        id="bottle-qty"
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        max="999999999"
+                        step="1"
+                        formControlName="bottleQty"
+                      />
+                      @if (
+                        movementForm.controls.bottleQty.touched &&
+                        movementForm.controls.bottleQty.invalid
+                      ) {
+                        <span class="error-text">
+                          @if (movementForm.controls.bottleQty.hasError('required')) {
+                            Ingresá una cantidad.
+                          } @else if (movementForm.controls.bottleQty.hasError('max')) {
+                            {{ maxNineDigitMessage }}
+                          } @else {
+                            La cantidad debe ser un número entero mayor o igual a 1.
+                          }
+                        </span>
+                      }
+                    </div>
+
+                    <div class="field">
+                      <label for="bottle-deposit">Depósito (opcional)</label>
+                      <input
+                        id="bottle-deposit"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="999999999"
+                        step="0.01"
+                        formControlName="depositAmount"
+                      />
+                      @if (
+                        movementForm.controls.depositAmount.touched &&
+                        movementForm.controls.depositAmount.invalid
+                      ) {
+                        <span class="error-text">
+                          @if (movementForm.controls.depositAmount.hasError('max')) {
+                            {{ maxNineDigitMessage }}
+                          } @else if (movementForm.controls.depositAmount.hasError('pattern')) {
+                            Hasta 2 decimales.
+                          } @else if (movementForm.controls.depositAmount.hasError('min')) {
+                            Ingresá un monto mayor o igual a 0.
+                          } @else {
+                            Ingresá un monto válido.
+                          }
+                        </span>
+                      }
+                    </div>
+
+                    <div class="field field--full">
+                      <label for="bottle-note">Nota (opcional)</label>
+                      <input
+                        id="bottle-note"
+                        type="text"
+                        formControlName="note"
+                        autocomplete="off"
+                      />
+                    </div>
+                  </div>
+
+                  @if (exceedsHoldings()) {
+                    <p class="hint" role="status">{{ overReturnHint() }}</p>
+                  }
+
+                  @if (movementError()) {
+                    <p class="error-text" role="alert">{{ movementError() }}</p>
+                  }
+
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" [disabled]="registering()">
+                      {{ submitLabel() }}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="detail-section">
+                <h3 class="section-title">Movimientos</h3>
+                @if (movements().length === 0) {
+                  <p class="muted">Sin movimientos de botellas.</p>
+                } @else {
+                  <ul class="movements-list">
+                    @for (movement of movements(); track movement.id) {
+                      <li class="movement-row">
+                        <div class="movement-head">
+                          <span class="movement-type">
+                            {{ movementTypeLabel(movement.movementType) }}
+                          </span>
+                          <span
+                            class="movement-bottles"
+                            [class.movement-bottles--out]="movement.movementType === 'OUT'"
+                            [class.movement-bottles--returned]="
+                              movement.movementType === 'RETURNED'
+                            "
+                          >
+                            {{ movementBottlesLabel(movement) }}
+                          </span>
+                        </div>
+                        <div class="movement-meta">
+                          @if (movementDepositLabel(movement); as depositLabel) {
+                            <span
+                              class="movement-deposit"
+                              [class.movement-deposit--out]="movement.movementType === 'OUT'"
+                              [class.movement-deposit--returned]="
+                                movement.movementType === 'RETURNED'
+                              "
+                            >
+                              {{ depositLabel }}
+                            </span>
+                          }
+                          <time class="movement-date" [attr.datetime]="movement.createdAt">
+                            {{ formatMovementDate(movement.createdAt) }}
+                          </time>
+                        </div>
+                        @if (movement.note) {
+                          <p class="movement-note">{{ movement.note }}</p>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </aside>
+        }
+      </div>
+    }
+  }
+</section>
