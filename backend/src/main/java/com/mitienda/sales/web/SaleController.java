@@ -8,6 +8,7 @@ import com.mitienda.sales.domain.PaymentMethod;
 import com.mitienda.sales.domain.PaymentType;
 import com.mitienda.sales.domain.Sale;
 import com.mitienda.sales.domain.SaleItem;
+import com.mitienda.sales.service.SaleHistoryView;
 import com.mitienda.sales.service.SaleService;
 import com.mitienda.sales.service.SaleService.ItemRequest;
 import jakarta.validation.Valid;
@@ -17,10 +18,12 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +35,15 @@ public class SaleController {
 
 	public SaleController(SaleService saleService) {
 		this.saleService = saleService;
+	}
+
+	@GetMapping
+	public List<SaleHistoryResponse> listSales(@AuthenticationPrincipal Jwt jwt, @PathVariable long shopId,
+			@RequestParam(required = false) String from, @RequestParam(required = false) String to) {
+		long userId = Long.parseLong(jwt.getSubject());
+		return saleService.history(userId, shopId, from, to).stream()
+				.map(SaleController::toHistoryResponse)
+				.toList();
 	}
 
 	@PostMapping
@@ -63,8 +75,23 @@ public class SaleController {
 				item.getQuantity(), item.getSubtotal());
 	}
 
+	private static SaleHistoryResponse toHistoryResponse(SaleHistoryView sale) {
+		List<ItemResponse> items = sale.items().stream()
+				.map(item -> new ItemResponse(item.productId(), item.productName(), item.unitPrice(),
+						item.quantity(), item.subtotal()))
+				.toList();
+		return new SaleHistoryResponse(sale.id(), sale.total(), sale.paymentType(), sale.paymentMethod(),
+				sale.cashSessionId(), sale.customerId(), sale.customerName(), sale.soldByFullName(), sale.note(),
+				sale.createdAt(), items);
+	}
+
 	public record SaleResponse(long id, BigDecimal total, String paymentType, String paymentMethod,
 			Long cashSessionId, Instant createdAt, List<ItemResponse> items) {
+	}
+
+	public record SaleHistoryResponse(long id, BigDecimal total, String paymentType, String paymentMethod,
+			Long cashSessionId, Long customerId, String customerName, String soldByFullName, String note,
+			Instant createdAt, List<ItemResponse> items) {
 	}
 
 	public record ItemResponse(long productId, String productName, BigDecimal unitPrice, BigDecimal quantity,

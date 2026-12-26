@@ -1,0 +1,101 @@
+<section class="sales-history">
+  @if (selectedShopId() === null) {
+    <div class="card empty-card">
+      <p>Elegí una tienda para empezar.</p>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <h1 class="title">Ventas</h1>
+      <div class="field date-field">
+        <label for="sales-date">Fecha</label>
+        <input
+          id="sales-date"
+          type="date"
+          [value]="selectedDate()"
+          (change)="onDateChange($event)"
+        />
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="card state-card" role="status">
+        <p class="muted">Cargando ventas...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card state-card error-card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+        <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
+      </div>
+    } @else if (sales().length === 0) {
+      <div class="card state-card empty-card">
+        <p>No hay ventas para este día.</p>
+      </div>
+    } @else {
+      <section class="day-summary" aria-label="Resumen del día">
+        <div class="summary-grid">
+          <article class="card stat-card">
+            <span class="stat-label">Ventas del día</span>
+            <strong class="stat-value">{{ summary().count }}</strong>
+          </article>
+          <article class="card stat-card stat-card--total">
+            <span class="stat-label">Total vendido</span>
+            <strong class="stat-value">{{ summary().total | soles }}</strong>
+          </article>
+          @for (entry of summary().breakdown; track entry.key) {
+            <article class="card stat-card">
+              <span class="stat-label">{{ entry.label }}</span>
+              <strong class="stat-value">{{ entry.amount | soles }}</strong>
+            </article>
+          }
+        </div>
+      </section>
+
+      <ul class="sales-list" aria-label="Ventas del día">
+        @for (sale of sales(); track sale.id) {
+          <li>
+            <article class="card sale-card">
+              <header class="sale-header">
+                <div class="sale-heading">
+                  <time class="sale-time" [attr.datetime]="sale.createdAt">{{
+                    formatTime(sale.createdAt)
+                  }}</time>
+                  <span
+                    class="chip payment-chip"
+                    [class.payment-chip--credit]="sale.paymentType === 'CREDIT'"
+                  >
+                    {{ paymentLabel(sale) }}
+                  </span>
+                </div>
+                <p class="sale-total">{{ sale.total | soles }}</p>
+              </header>
+
+              <div class="sale-meta">
+                @if (sale.paymentType === 'CREDIT') {
+                  <p class="sale-customer">Cliente: {{ sale.customerName ?? '—' }}</p>
+                }
+                <p class="muted sale-seller">Atendió: {{ sale.soldByFullName }}</p>
+                @if (sale.note) {
+                  <p class="sale-note">{{ sale.note }}</p>
+                }
+              </div>
+
+              <details class="sale-details">
+                <summary class="sale-details-summary">{{ detailLabel(sale) }}</summary>
+                <ul class="sale-items">
+                  @for (item of sale.items; track $index) {
+                    <li class="sale-item">
+                      <span class="sale-item-name"
+                        >{{ formatQuantity(item.quantity) }} × {{ item.productName }}</span
+                      >
+                      <span class="sale-item-subtotal">{{ item.subtotal | soles }}</span>
+                    </li>
+                  }
+                </ul>
+              </details>
+            </article>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

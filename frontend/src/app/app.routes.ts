@@ -8,6 +8,7 @@ import { Home } from './features/home/home';
 import { Login } from './features/login/login';
 import { MasterCatalog } from './features/master-catalog/master-catalog';
 import { Products } from './features/products/products';
+import { SalesHistory } from './features/sales-history/sales-history';
 import { Sell } from './features/sell/sell';
 import { Shell } from './features/shell/shell';
 
@@ -22,6 +23,7 @@ export const routes: Routes = [
       { path: 'sell', component: Sell },
       { path: 'products', component: Products },
       { path: 'credit', component: Credit },
+      { path: 'sales', component: SalesHistory },
       {
         path: 'admin/catalog',
         component: MasterCatalog,

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
-import { CashSession, Sale, SaleInput, SalesService } from './sales.service';
+import { CashSession, Sale, SaleHistoryEntry, SaleInput, SalesService } from './sales.service';
 
 describe('SalesService', () => {
   let service: SalesService;
@@ -72,6 +72,77 @@ describe('SalesService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(input);
     request.flush({} as Sale);
+  });
+
+  it('lists sales without query params when no range is provided', () => {
+    const entries: SaleHistoryEntry[] = [
+      {
+        id: 7,
+        total: 12,
+        paymentType: 'CASH',
+        paymentMethod: 'YAPE',
+        cashSessionId: 3,
+        customerId: null,
+        customerName: null,
+        soldByFullName: 'Carla Torres',
+        note: 'Venta mostrador',
+        createdAt: '2026-12-26T15:30:00.000Z',
+        items: [
+          {
+            productId: 1,
+            productName: 'Coca Cola',
+            unitPrice: 3.5,
+            quantity: 2,
+            subtotal: 7,
+          },
+        ],
+      },
+    ];
+    const url = `${environment.apiUrl}/api/v1/shops/1/sales`;
+
+    let received: SaleHistoryEntry[] | undefined;
+    service.listSales(1).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.urlWithParams).toBe(url);
+    expect(request.request.params.has('from')).toBe(false);
+    expect(request.request.params.has('to')).toBe(false);
+    request.flush(entries);
+
+    expect(received).toEqual(entries);
+  });
+
+  it('lists sales with both range params encoded as instants', () => {
+    const url = `${environment.apiUrl}/api/v1/shops/2/sales`;
+    const from = '2026-12-26T05:00:00.000+00:00';
+    const to = '2026-12-27T05:00:00.000+00:00';
+
+    service.listSales(2, { from, to }).subscribe();
+
+    const request = httpMock.expectOne((candidate) => candidate.url === url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe(from);
+    expect(request.request.params.get('to')).toBe(to);
+    expect(request.request.urlWithParams).toContain('from=2026-12-26T05:00:00.000%2B00:00');
+    expect(request.request.urlWithParams).toContain('to=2026-12-27T05:00:00.000%2B00:00');
+    request.flush([]);
+  });
+
+  it('lists sales with only the provided range param', () => {
+    const url = `${environment.apiUrl}/api/v1/shops/1/sales`;
+    const from = '2026-12-26T05:00:00.000Z';
+
+    service.listSales(1, { from }).subscribe();
+
+    const request = httpMock.expectOne((candidate) => candidate.url === url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe(from);
+    expect(request.request.params.has('to')).toBe(false);
+    expect(request.request.urlWithParams).not.toContain('to=');
+    request.flush([]);
   });
 
   it('gets the current cash session with GET', () => {
