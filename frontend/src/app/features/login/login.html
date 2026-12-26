@@ -13,11 +13,19 @@
           type="tel"
           inputmode="tel"
           autocomplete="tel"
+          maxlength="12"
           formControlName="phone"
           placeholder="Ej. 987654321"
+          (input)="onPhoneInput($event)"
         />
         @if (form.controls.phone.touched && form.controls.phone.invalid) {
-          <span class="error-text">Ingresa tu teléfono.</span>
+          <span class="error-text">
+            @if (form.controls.phone.hasError('required')) {
+              Ingresa tu teléfono.
+            } @else {
+              Ingresa un número válido: 9 dígitos, o +51 y 9 dígitos.
+            }
+          </span>
         }
       </div>
 

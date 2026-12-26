@@ -1,8 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+
+const PHONE_PATTERN = /^(?:\+?51)?9\d{8}$/;
+const MAX_PHONE_DIGITS = 11;
+
+function validatePhone(control: AbstractControl): ValidationErrors | null {
+  const raw = typeof control.value === 'string' ? control.value.trim() : '';
+  if (raw === '') {
+    return null;
+  }
+  return PHONE_PATTERN.test(raw) ? null : { phone: true };
+}
+
+export function sanitizePhoneInput(raw: string): string {
+  const hasPlus = raw.trimStart().startsWith('+');
+  const digits = raw.replace(/\D/g, '').slice(0, MAX_PHONE_DIGITS);
+  return (hasPlus ? '+' : '') + digits;
+}
 
 @Component({
   selector: 'app-login',
@@ -16,12 +39,21 @@ export class Login {
   private readonly router = inject(Router);
 
   readonly form = this.fb.group({
-    phone: ['', Validators.required],
+    phone: ['', [Validators.required, validatePhone]],
     password: ['', Validators.required],
   });
 
   readonly _submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
+
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = sanitizePhoneInput(input.value);
+    if (input.value !== sanitized) {
+      input.value = sanitized;
+    }
+    this.form.controls.phone.setValue(sanitized, { emitEvent: false });
+  }
 
   submit(): void {
     if (this._submitting()) {
