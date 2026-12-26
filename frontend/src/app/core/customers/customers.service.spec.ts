@@ -37,4 +37,48 @@ describe('CustomersService', () => {
 
     expect(received).toEqual(customers);
   });
+
+  it('creates a customer with POST', () => {
+    const created: Customer = {
+      id: 9,
+      name: 'Carla Torres',
+      phone: null,
+      active: true,
+    };
+
+    let received: Customer | undefined;
+    service.createCustomer(1, { name: 'Carla Torres', phone: null }).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/shops/1/customers`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ name: 'Carla Torres', phone: null });
+    request.flush(created);
+
+    expect(received).toEqual(created);
+  });
+
+  it('updates a customer with PUT', () => {
+    const updated: Customer = {
+      id: 7,
+      name: 'Ana Perez',
+      phone: null,
+      active: false,
+    };
+
+    let received: Customer | undefined;
+    service
+      .updateCustomer(1, 7, { name: 'Ana Perez', phone: '', active: false })
+      .subscribe((result) => {
+        received = result;
+      });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/api/v1/shops/1/customers/7`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ name: 'Ana Perez', phone: '', active: false });
+    request.flush(updated);
+
+    expect(received).toEqual(updated);
+  });
 });

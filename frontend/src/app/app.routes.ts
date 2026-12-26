@@ -3,6 +3,7 @@ import { authGuard } from './core/auth/auth.guard';
 import { superadminGuard } from './core/auth/superadmin.guard';
 import { AdminCategories } from './features/admin-categories/admin-categories';
 import { AdminShops } from './features/admin-shops/admin-shops';
+import { Credit } from './features/credit/credit';
 import { Home } from './features/home/home';
 import { Login } from './features/login/login';
 import { MasterCatalog } from './features/master-catalog/master-catalog';
@@ -20,6 +21,7 @@ export const routes: Routes = [
       { path: '', component: Home },
       { path: 'sell', component: Sell },
       { path: 'products', component: Products },
+      { path: 'credit', component: Credit },
       {
         path: 'admin/catalog',
         component: MasterCatalog,
