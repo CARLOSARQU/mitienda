@@ -4,6 +4,10 @@
     <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nueva tienda</button>
   </div>
 
+  @if (resetSuccess()) {
+    <p class="card success-text" role="status">{{ resetSuccess() }}</p>
+  }
+
   @if (panelOpen()) {
     <form class="card panel" [formGroup]="shopForm" (ngSubmit)="submit()" novalidate>
       <h2 class="panel-title">Nueva tienda</h2>
@@ -99,6 +103,177 @@
     </form>
   }
 
+  @if (editPanelOpen()) {
+    <form class="card panel" [formGroup]="editForm" (ngSubmit)="submitEdit()" novalidate>
+      <h2 class="panel-title">Editar tienda</h2>
+
+      <div class="field">
+        <label for="edit-shop-name">Nombre de la tienda</label>
+        <input id="edit-shop-name" type="text" formControlName="name" autocomplete="off" />
+        @if (editForm.controls.name.touched && editForm.controls.name.invalid) {
+          <span class="error-text">Ingresá el nombre de la tienda.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="edit-shop-address">Dirección</label>
+        <input id="edit-shop-address" type="text" formControlName="address" autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label for="edit-shop-phone">Teléfono (opcional)</label>
+        <input
+          id="edit-shop-phone"
+          type="text"
+          inputmode="tel"
+          autocomplete="off"
+          formControlName="phone"
+          (input)="onEditPhoneInput($event)"
+        />
+        @if (editForm.controls.phone.touched && editForm.controls.phone.invalid) {
+          <span class="error-text">
+            Ingresá un teléfono válido: 9 dígitos, o +51 y 9 dígitos.
+          </span>
+        }
+      </div>
+
+      <label class="checkbox-field" for="edit-shop-uses-cash-drawer">
+        <input id="edit-shop-uses-cash-drawer" type="checkbox" formControlName="usesCashDrawer" />
+        <span>Usa caja</span>
+      </label>
+
+      @if (editError()) {
+        <p class="error-text" role="alert">{{ editError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="editSaving()">
+          {{ editSaving() ? 'Guardando...' : 'Guardar cambios' }}
+        </button>
+        <button class="btn btn-ghost" type="button" (click)="closeEdit()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (addOwnerShop(); as shop) {
+    <form class="card panel" [formGroup]="addOwnerForm" (ngSubmit)="submitAddOwner()" novalidate>
+      <h2 class="panel-title">Agregar dueño · {{ shop.name }}</h2>
+
+      <div class="owner-fields">
+        <div class="field">
+          <label for="add-owner-phone">Teléfono</label>
+          <input
+            id="add-owner-phone"
+            type="text"
+            inputmode="tel"
+            autocomplete="off"
+            formControlName="phone"
+            (input)="onAddOwnerPhoneInput($event)"
+          />
+          @if (addOwnerForm.controls.phone.touched && addOwnerForm.controls.phone.invalid) {
+            <span class="error-text">
+              @if (addOwnerForm.controls.phone.hasError('required')) {
+                Ingresá el teléfono del dueño.
+              } @else {
+                Ingresá un teléfono válido: 9 dígitos, o +51 y 9 dígitos.
+              }
+            </span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="add-owner-full-name">Nombre completo</label>
+          <input
+            id="add-owner-full-name"
+            type="text"
+            formControlName="fullName"
+            autocomplete="off"
+          />
+          @if (addOwnerForm.controls.fullName.touched && addOwnerForm.controls.fullName.invalid) {
+            <span class="error-text">Ingresá el nombre completo del dueño.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="add-owner-email">Email</label>
+          <input id="add-owner-email" type="email" formControlName="email" autocomplete="off" />
+          @if (addOwnerForm.controls.email.touched && addOwnerForm.controls.email.invalid) {
+            <span class="error-text">Ingresá un email válido.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="add-owner-password">Contraseña inicial</label>
+          <input
+            id="add-owner-password"
+            type="password"
+            autocomplete="new-password"
+            formControlName="password"
+          />
+          @if (addOwnerForm.controls.password.touched && addOwnerForm.controls.password.invalid) {
+            <span class="error-text">
+              @if (addOwnerForm.controls.password.hasError('required')) {
+                Ingresá una contraseña inicial.
+              } @else {
+                La contraseña debe tener al menos 8 caracteres.
+              }
+            </span>
+          }
+        </div>
+      </div>
+
+      @if (addOwnerError()) {
+        <p class="error-text" role="alert">{{ addOwnerError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="addOwnerSaving()">
+          {{ addOwnerSaving() ? 'Guardando...' : 'Agregar dueño' }}
+        </button>
+        <button class="btn btn-ghost" type="button" (click)="closeAddOwner()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (resetTarget(); as target) {
+    <form class="card panel" [formGroup]="resetPasswordForm" (ngSubmit)="submitReset()" novalidate>
+      <h2 class="panel-title">Cambiar contraseña</h2>
+      <p class="muted">{{ target.owner.fullName }} · {{ target.owner.phone }}</p>
+
+      <div class="field">
+        <label for="reset-password">Nueva contraseña</label>
+        <input
+          id="reset-password"
+          type="password"
+          autocomplete="new-password"
+          formControlName="password"
+        />
+        @if (
+          resetPasswordForm.controls.password.touched && resetPasswordForm.controls.password.invalid
+        ) {
+          <span class="error-text">
+            @if (resetPasswordForm.controls.password.hasError('required')) {
+              Ingresá una contraseña.
+            } @else {
+              La contraseña debe tener al menos 8 caracteres.
+            }
+          </span>
+        }
+      </div>
+
+      @if (resetError()) {
+        <p class="error-text" role="alert">{{ resetError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="resetSaving()">
+          {{ resetSaving() ? 'Guardando...' : 'Guardar contraseña' }}
+        </button>
+        <button class="btn btn-ghost" type="button" (click)="closeReset()">Cancelar</button>
+      </div>
+    </form>
+  }
+
   @if (loading()) {
     <div class="card state-card" role="status">
       <p class="muted">Cargando tiendas...</p>
@@ -130,15 +305,34 @@
               }
             </div>
           </div>
+          @if (shop.address) {
+            <p class="muted">{{ shop.address }}</p>
+          }
+          @if (shop.phone) {
+            <p class="muted">{{ shop.phone }}</p>
+          }
           @if (shop.owners.length === 0) {
             <p class="muted">Sin dueño</p>
           } @else {
             <ul class="owners-list">
               @for (owner of shop.owners; track owner.id) {
-                <li class="detail">{{ owner.fullName }} · {{ owner.phone }}</li>
+                <li class="detail owner-row">
+                  <span>{{ owner.fullName }} · {{ owner.phone }}</span>
+                  <button class="btn btn-ghost" type="button" (click)="openReset(shop, owner)">
+                    Cambiar contraseña
+                  </button>
+                </li>
               }
             </ul>
           }
+          <div class="shop-actions">
+            <button class="btn btn-ghost" type="button" (click)="openEdit(shop)">
+              Editar tienda
+            </button>
+            <button class="btn btn-ghost" type="button" (click)="openAddOwner(shop)">
+              Agregar dueño
+            </button>
+          </div>
         </li>
       }
     </ul>

@@ -90,4 +90,22 @@ public class Shop {
 		return updatedAt;
 	}
 
+	/**
+	 * Updates the shop configuration.
+	 * @param name the shop name
+	 * @param address the shop address, or {@code null}
+	 * @param phone the normalized phone number, or {@code null}
+	 * @param usesCashDrawer the new cash drawer flag, or {@code null} to keep the
+	 * current value
+	 */
+	public void update(String name, String address, String phone, Boolean usesCashDrawer) {
+		this.name = name;
+		this.address = address;
+		this.phone = phone;
+		if (usesCashDrawer != null) {
+			this.usesCashDrawer = usesCashDrawer;
+		}
+		this.updatedAt = Instant.now();
+	}
+
 }

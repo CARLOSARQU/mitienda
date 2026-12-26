@@ -102,6 +102,8 @@ class AdminShopIntegrationTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").isNumber())
 				.andExpect(jsonPath("$.name").value("Bodega Nueva"))
+				.andExpect(jsonPath("$.address").value(nullValue()))
+				.andExpect(jsonPath("$.phone").value(nullValue()))
 				.andExpect(jsonPath("$.usesCashDrawer").value(true))
 				.andExpect(jsonPath("$.active").value(true))
 				.andExpect(jsonPath("$.owners.length()").value(1))

@@ -102,4 +102,13 @@ public class AppUser {
 		return updatedAt;
 	}
 
+	/**
+	 * Replaces the user's password hash and records the modification time.
+	 * @param passwordHash the encoded password
+	 */
+	public void updatePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+		this.updatedAt = Instant.now();
+	}
+
 }

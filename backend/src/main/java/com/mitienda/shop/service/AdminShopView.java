@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * Read model of a shop and its OWNER accounts for the admin API.
  */
-public record AdminShopView(long id, String name, boolean usesCashDrawer, boolean active, List<OwnerView> owners) {
+public record AdminShopView(long id, String name, String address, String phone, boolean usesCashDrawer,
+		boolean active, List<OwnerView> owners) {
 
 	/**
 	 * Read model of a shop owner account.

@@ -119,6 +119,25 @@
   overflow-wrap: anywhere;
 }
 
+.owner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.shop-actions .btn {
+  flex: 1 1 auto;
+}
+
 @container admin-shops (inline-size < 28rem) {
   .page-header .btn {
     width: 100%;

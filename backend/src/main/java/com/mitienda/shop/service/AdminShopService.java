@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import com.mitienda.auth.domain.AppUser;
 import com.mitienda.auth.repo.AppUserRepository;
 import com.mitienda.shared.PhoneNormalizer;
+import com.mitienda.shared.web.NotFoundException;
 import com.mitienda.shop.domain.Role;
 import com.mitienda.shop.domain.Shop;
 import com.mitienda.shop.domain.ShopMembership;
@@ -50,8 +51,8 @@ public class AdminShopService {
 	@Transactional(readOnly = true)
 	public List<AdminShopView> listShops() {
 		return shopRepository.findAllByOrderByNameAsc().stream()
-				.map(shop -> new AdminShopView(shop.getId(), shop.getName(), shop.isUsesCashDrawer(),
-						shop.isActive(), ownersFor(shop.getId())))
+				.map(shop -> new AdminShopView(shop.getId(), shop.getName(), shop.getAddress(), shop.getPhone(),
+						shop.isUsesCashDrawer(), shop.isActive(), ownersFor(shop.getId())))
 				.toList();
 	}
 
@@ -64,7 +65,72 @@ public class AdminShopService {
 	 */
 	public AdminShopView createShop(CreateShopRequest request) {
 		String name = normalizeShopName(request.name());
-		CreateShopRequest.OwnerRequest owner = request.owner();
+		ValidatedOwner owner = validateOwner(request.owner());
+		Shop shop = shopRepository.save(new Shop(name, Boolean.TRUE.equals(request.usesCashDrawer())));
+		AppUser user = createOwnerUser(owner);
+		shopMembershipRepository.save(new ShopMembership(shop, user, Role.OWNER));
+
+		return new AdminShopView(shop.getId(), shop.getName(), shop.getAddress(), shop.getPhone(),
+				shop.isUsesCashDrawer(), shop.isActive(), List.of(toOwnerView(user)));
+	}
+
+	/**
+	 * Updates the configuration of an existing shop.
+	 * @param shopId the shop id
+	 * @param request the new shop configuration
+	 * @return the updated shop with its owners ordered by user id
+	 * @throws NotFoundException if the shop does not exist
+	 * @throws IllegalArgumentException if the name or phone is invalid
+	 */
+	public AdminShopView updateShop(long shopId, UpdateShopRequest request) {
+		String name = normalizeShopName(request.name());
+		String address = normalizeOptionalText(request.address());
+		String phone = normalizeOptionalPhone(request.phone());
+		Shop shop = shopRepository.findById(shopId)
+				.orElseThrow(() -> new NotFoundException("Shop not found"));
+		shop.update(name, address, phone, request.usesCashDrawer());
+		shopRepository.save(shop);
+		return new AdminShopView(shop.getId(), shop.getName(), shop.getAddress(), shop.getPhone(),
+				shop.isUsesCashDrawer(), shop.isActive(), ownersFor(shop.getId()));
+	}
+
+	/**
+	 * Adds another OWNER account to an existing shop.
+	 * @param shopId the shop id
+	 * @param owner the owner account data
+	 * @return the created owner account
+	 * @throws NotFoundException if the shop does not exist
+	 * @throws IllegalArgumentException if any field is invalid or the phone or
+	 * email is already registered
+	 */
+	public AdminShopView.OwnerView addOwner(long shopId, OwnerRequest owner) {
+		Shop shop = shopRepository.findById(shopId)
+				.orElseThrow(() -> new NotFoundException("Shop not found"));
+		ValidatedOwner validatedOwner = validateOwner(owner);
+		AppUser user = createOwnerUser(validatedOwner);
+		shopMembershipRepository.save(new ShopMembership(shop, user, Role.OWNER));
+		return toOwnerView(user);
+	}
+
+	/**
+	 * Replaces the password of an OWNER account in a shop.
+	 * @param shopId the shop id
+	 * @param userId the owner user id
+	 * @param rawPassword the new plain-text password
+	 * @throws IllegalArgumentException if the password is too short
+	 * @throws NotFoundException if the user is not an OWNER of the shop
+	 */
+	public void resetOwnerPassword(long shopId, long userId, String rawPassword) {
+		String password = requirePassword(rawPassword);
+		ShopMembership membership = shopMembershipRepository.findByShop_IdAndUser_Id(shopId, userId)
+				.filter(found -> found.getRole() == Role.OWNER)
+				.orElseThrow(() -> new NotFoundException("Owner not found"));
+		AppUser user = membership.getUser();
+		user.updatePassword(passwordEncoder.encode(password));
+		appUserRepository.save(user);
+	}
+
+	private ValidatedOwner validateOwner(OwnerRequest owner) {
 		if (owner == null) {
 			throw new IllegalArgumentException("Owner is required");
 		}
@@ -78,24 +144,23 @@ public class AdminShopService {
 		if (email != null && appUserRepository.existsByEmail(email)) {
 			throw new IllegalArgumentException("A user with this email already exists");
 		}
+		return new ValidatedOwner(phone, fullName, email, rawPassword);
+	}
 
-		Shop shop = shopRepository.save(new Shop(name, Boolean.TRUE.equals(request.usesCashDrawer())));
-		AppUser user = appUserRepository
-				.save(new AppUser(phone, email, fullName, passwordEncoder.encode(rawPassword)));
-		shopMembershipRepository.save(new ShopMembership(shop, user, Role.OWNER));
-
-		AdminShopView.OwnerView ownerView = new AdminShopView.OwnerView(user.getId(), user.getPhone(),
-				user.getFullName(), user.getEmail());
-		return new AdminShopView(shop.getId(), shop.getName(), shop.isUsesCashDrawer(), shop.isActive(),
-				List.of(ownerView));
+	private AppUser createOwnerUser(ValidatedOwner owner) {
+		return appUserRepository.save(new AppUser(owner.phone(), owner.email(), owner.fullName(),
+				passwordEncoder.encode(owner.rawPassword())));
 	}
 
 	private List<AdminShopView.OwnerView> ownersFor(Long shopId) {
 		return shopMembershipRepository.findByShop_IdAndRoleOrderByUser_IdAsc(shopId, Role.OWNER).stream()
 				.map(ShopMembership::getUser)
-				.map(user -> new AdminShopView.OwnerView(user.getId(), user.getPhone(), user.getFullName(),
-						user.getEmail()))
+				.map(AdminShopService::toOwnerView)
 				.toList();
+	}
+
+	private static AdminShopView.OwnerView toOwnerView(AppUser user) {
+		return new AdminShopView.OwnerView(user.getId(), user.getPhone(), user.getFullName(), user.getEmail());
 	}
 
 	private static String normalizeShopName(String raw) {
@@ -104,6 +169,19 @@ public class AdminShopService {
 			throw new IllegalArgumentException("Shop name is required");
 		}
 		return name;
+	}
+
+	private static String normalizeOptionalText(String raw) {
+		if (raw == null) {
+			return null;
+		}
+		String text = raw.trim();
+		return text.isEmpty() ? null : text;
+	}
+
+	private static String normalizeOptionalPhone(String raw) {
+		String phone = normalizeOptionalText(raw);
+		return phone == null ? null : PhoneNormalizer.normalize(phone);
 	}
 
 	private static String normalizeOwnerFullName(String raw) {
@@ -135,11 +213,16 @@ public class AdminShopService {
 		return raw;
 	}
 
+	private record ValidatedOwner(String phone, String fullName, String email, String rawPassword) {
+	}
+
 	public record CreateShopRequest(String name, Boolean usesCashDrawer, OwnerRequest owner) {
+	}
 
-		public record OwnerRequest(String phone, String fullName, String email, String password) {
-		}
+	public record UpdateShopRequest(String name, String address, String phone, Boolean usesCashDrawer) {
+	}
 
+	public record OwnerRequest(String phone, String fullName, String email, String password) {
 	}
 
 }
