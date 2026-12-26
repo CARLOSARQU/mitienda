@@ -600,4 +600,60 @@ describe('Credit', () => {
     );
     expect(formatMovementDate('not-a-date')).toBe('—');
   });
+
+  it('shows a WhatsApp reminder link on the list for debtors with a phone', () => {
+    loadMembership(1, 'Bodega de Prueba');
+    createComponent();
+    flushCustomersLoad();
+
+    const link = Array.from(
+      customerCard('Ana Perez').querySelectorAll<HTMLAnchorElement>('a'),
+    ).find((anchor) => anchor.textContent?.trim() === 'WhatsApp');
+    expect(link).toBeTruthy();
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
+    expect(link?.getAttribute('aria-label')).toBe(
+      'Enviar recordatorio por WhatsApp a Ana Perez',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      buildWhatsAppUrl(
+        '+51999888777',
+        buildDebtReminderMessage('Ana Perez', 'Bodega de Prueba', 25.5),
+      ),
+    );
+
+    for (const name of ['Luis Gomez', 'Rosa Diaz']) {
+      const hasLink = Array.from(customerCard(name).querySelectorAll<HTMLAnchorElement>('a')).some(
+        (anchor) => anchor.textContent?.trim() === 'WhatsApp',
+      );
+      expect(hasLink).toBe(false);
+    }
+  });
+
+  it('filters the customers list to debtors only', () => {
+    createComponent();
+    flushCustomersLoad();
+
+    const toggle = element().querySelector<HTMLInputElement>('#debtors-only');
+    expect(toggle).not.toBeNull();
+    toggle!.checked = true;
+    toggle!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Ana Perez');
+    expect(text()).not.toContain('Luis Gomez');
+    expect(text()).not.toContain('Rosa Diaz');
+  });
+
+  it('shows an empty message when no customer has debt while filtering', () => {
+    createComponent();
+    flushCustomersLoad([customers[1]], { 8: 0 });
+
+    const toggle = element().querySelector<HTMLInputElement>('#debtors-only')!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('No hay clientes con deuda.');
+  });
 });

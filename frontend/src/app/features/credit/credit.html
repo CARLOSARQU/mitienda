@@ -83,47 +83,76 @@
     } @else {
       <div class="credit-layout" [class.credit-layout--detail]="selectedCustomer() !== null">
         <div class="customers-column">
-          <ul class="customers-list">
-            @for (customer of customers(); track customer.id) {
-              <li class="card customer-card">
-                <div class="customer-header">
-                  <h2 class="customer-name">{{ customer.name }}</h2>
-                  @if (!customer.active) {
-                    <span class="chip chip-inactive">Inactivo</span>
+          <div class="customers-toolbar">
+            <label class="checkbox-field" for="debtors-only">
+              <input
+                id="debtors-only"
+                type="checkbox"
+                [checked]="debtorsOnly()"
+                (change)="onDebtorsOnlyChange($event)"
+              />
+              <span>Solo con deuda</span>
+            </label>
+          </div>
+
+          @if (visibleCustomers().length === 0) {
+            <div class="card state-card">
+              <p class="muted">No hay clientes con deuda.</p>
+            </div>
+          } @else {
+            <ul class="customers-list">
+              @for (customer of visibleCustomers(); track customer.id) {
+                <li class="card customer-card">
+                  <div class="customer-header">
+                    <h2 class="customer-name">{{ customer.name }}</h2>
+                    @if (!customer.active) {
+                      <span class="chip chip-inactive">Inactivo</span>
+                    }
+                  </div>
+
+                  @if (customer.phone) {
+                    <p class="customer-phone">{{ customer.phone }}</p>
                   }
-                </div>
 
-                @if (customer.phone) {
-                  <p class="customer-phone">{{ customer.phone }}</p>
-                }
+                  @let balance = debtFor(customer.id);
+                  @if (balance > 0) {
+                    <p class="customer-debt customer-debt--owed">Debe {{ balance | soles }}</p>
+                  } @else if (balance < 0) {
+                    <p class="customer-debt customer-debt--credit">
+                      Saldo a favor {{ abs(balance) | soles }}
+                    </p>
+                  } @else {
+                    <p class="customer-debt customer-debt--clear">Sin deuda</p>
+                  }
 
-                @let balance = debtFor(customer.id);
-                @if (balance > 0) {
-                  <p class="customer-debt customer-debt--owed">Debe {{ balance | soles }}</p>
-                } @else if (balance < 0) {
-                  <p class="customer-debt customer-debt--credit">
-                    Saldo a favor {{ abs(balance) | soles }}
-                  </p>
-                } @else {
-                  <p class="customer-debt customer-debt--clear">Sin deuda</p>
-                }
-
-                <div class="customer-actions">
-                  <button
-                    class="btn btn-ghost"
-                    type="button"
-                    [class.btn-selected]="selectedCustomerId() === customer.id"
-                    (click)="selectCustomer(customer)"
-                  >
-                    Ver cuenta
-                  </button>
-                  <button class="btn btn-ghost" type="button" (click)="openEdit(customer)">
-                    Editar
-                  </button>
-                </div>
-              </li>
-            }
-          </ul>
+                  <div class="customer-actions">
+                    <button
+                      class="btn btn-ghost"
+                      type="button"
+                      [class.btn-selected]="selectedCustomerId() === customer.id"
+                      (click)="selectCustomer(customer)"
+                    >
+                      Ver cuenta
+                    </button>
+                    @if (listWhatsAppUrl(customer); as href) {
+                      <a
+                        class="btn btn-ghost"
+                        [href]="href"
+                        target="_blank"
+                        rel="noopener"
+                        [attr.aria-label]="'Enviar recordatorio por WhatsApp a ' + customer.name"
+                      >
+                        WhatsApp
+                      </a>
+                    }
+                    <button class="btn btn-ghost" type="button" (click)="openEdit(customer)">
+                      Editar
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
         </div>
 
         @if (selectedCustomer(); as customer) {

@@ -144,6 +144,15 @@ export class Credit {
   readonly debts = signal<Record<number, number>>({});
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly debtorsOnly = signal(false);
+
+  readonly visibleCustomers = computed(() => {
+    if (!this.debtorsOnly()) {
+      return this.customers();
+    }
+    const debts = this.debts();
+    return this.customers().filter((customer) => (debts[customer.id] ?? 0) > 0);
+  });
 
   readonly panelOpen = signal(false);
   readonly editingCustomer = signal<Customer | null>(null);
@@ -350,6 +359,22 @@ export class Credit {
 
   debtFor(customerId: number): number {
     return this.debts()[customerId] ?? 0;
+  }
+
+  onDebtorsOnlyChange(event: Event): void {
+    this.debtorsOnly.set((event.target as HTMLInputElement).checked);
+  }
+
+  listWhatsAppUrl(customer: Customer): string | null {
+    const balance = this.debtFor(customer.id);
+    const phone = customer.phone;
+    if (balance <= 0 || phone === null || phone.trim() === '') {
+      return null;
+    }
+    return buildWhatsAppUrl(
+      phone,
+      buildDebtReminderMessage(customer.name, this.shopName(), balance),
+    );
   }
 
   abs(value: number): number {
@@ -581,6 +606,7 @@ export class Credit {
 
     this.customers.set([]);
     this.debts.set({});
+    this.debtorsOnly.set(false);
     this.selectedCustomerId.set(null);
     this.detailDebt.set(null);
     this.movements.set([]);
