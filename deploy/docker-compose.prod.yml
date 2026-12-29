@@ -1,0 +1,44 @@
+name: mitienda
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mitienda-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mitienda}
+      POSTGRES_USER: ${DB_USER:-mitienda}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - mitienda_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: eclipse-temurin:21-jre
+    container_name: mitienda-api
+    restart: unless-stopped
+    working_dir: /app
+    command: ["java", "-jar", "/app/app.jar"]
+    volumes:
+      - ./app.jar:/app/app.jar:ro
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-mitienda}
+      DB_USER: ${DB_USER:-mitienda}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_ISSUER: ${JWT_ISSUER:-mitienda}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-PT1H}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://mitienda.camidar.com}
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mitienda_pgdata:
+    name: mitienda_pgdata
