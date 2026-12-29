@@ -206,6 +206,14 @@ export class Sell {
     return roundTwo(received - this.total());
   });
 
+  readonly changeIsShort = computed(() => {
+    if (this.changeDue() === null) {
+      return false;
+    }
+    const received = this.receivedAmount();
+    return received !== null && received < this.total();
+  });
+
   constructor() {
     combineLatest([
       toObservable(this.selectedShopId),

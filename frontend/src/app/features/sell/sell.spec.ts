@@ -844,4 +844,15 @@ describe('Sell', () => {
     expect(fixture.componentInstance.receivedAmount()).toBeNull();
     expect(text()).not.toContain('Vuelto:');
   });
+
+  it('labels sub-cent received amounts below the total as missing instead of change', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    setInputValue('#cash-received', '3.499');
+    expect(text()).toContain('Falta S/ 0.00');
+    expect(text()).not.toContain('Vuelto:');
+  });
 });

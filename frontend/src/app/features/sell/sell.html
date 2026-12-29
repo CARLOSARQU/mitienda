@@ -330,10 +330,10 @@
                   } @else {
                     @let change = changeDue();
                     @if (change !== null) {
-                      @if (change >= 0) {
-                        <p class="change-line" role="status">Vuelto: {{ change | soles }}</p>
-                      } @else {
+                      @if (changeIsShort()) {
                         <p class="hint" role="status">Falta {{ abs(change) | soles }}</p>
+                      } @else {
+                        <p class="change-line" role="status">Vuelto: {{ change | soles }}</p>
                       }
                     }
                   }

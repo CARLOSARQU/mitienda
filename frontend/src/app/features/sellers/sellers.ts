@@ -13,6 +13,7 @@ import { ShopContextService } from '../../core/shop/shop-context.service';
 import { extractApiError } from '../products/products';
 
 const PHONE_PATTERN = /^(?:\+?51)?9\d{8}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PHONE_DIGITS = 11;
 const DEFAULT_CREATE_VALIDATION_ERROR = 'Revisá los datos del vendedor.';
 const RESET_NOT_FOUND_ERROR = 'No se encontró el vendedor.';
@@ -23,6 +24,14 @@ function validatePhone(control: AbstractControl): ValidationErrors | null {
     return null;
   }
   return PHONE_PATTERN.test(raw) ? null : { phone: true };
+}
+
+function validateOptionalEmail(control: AbstractControl): ValidationErrors | null {
+  const raw = typeof control.value === 'string' ? control.value.trim() : '';
+  if (raw === '') {
+    return null;
+  }
+  return EMAIL_PATTERN.test(raw) ? null : { email: true };
 }
 
 function apiStatus(error: unknown): number | null {
@@ -71,7 +80,7 @@ export class Sellers {
   readonly sellerForm = this.fb.group({
     phone: ['', [Validators.required, validatePhone]],
     fullName: ['', [Validators.required, Validators.pattern(/\S/)]],
-    email: ['', [Validators.email]],
+    email: ['', [validateOptionalEmail]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
 

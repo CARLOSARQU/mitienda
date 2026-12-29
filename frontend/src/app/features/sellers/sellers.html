@@ -3,6 +3,10 @@
     <div class="card empty-card">
       <p>Elegí una tienda para empezar.</p>
     </div>
+  } @else if (selectedMembership() === null) {
+    <div class="card state-card" role="status">
+      <p class="muted">Cargando...</p>
+    </div>
   } @else if (!isOwner()) {
     <div class="card empty-card">
       <p>Solo el dueño puede gestionar vendedores.</p>
@@ -25,7 +29,6 @@
               type="text"
               inputmode="tel"
               autocomplete="off"
-              maxlength="12"
               placeholder="Ej. 987654321"
               formControlName="phone"
               (input)="onPhoneInput($event)"

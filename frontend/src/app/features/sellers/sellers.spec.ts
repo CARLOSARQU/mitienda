@@ -96,6 +96,14 @@ describe('Sellers', () => {
     expect(text()).toContain('Elegí una tienda para empezar.');
   });
 
+  it('shows a loading placeholder until the membership is resolved', () => {
+    createComponent();
+
+    expect(text()).toContain('Cargando...');
+    expect(text()).not.toContain('Solo el dueño puede gestionar vendedores.');
+    httpMock.expectNone(SELLERS_URL);
+  });
+
   it('shows the owner-only message for sellers without calling the API', () => {
     loadMembership(1, 'Bodega de Prueba', 'SELLER');
     createComponent();
