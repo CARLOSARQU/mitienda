@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
  * Issues signed access tokens for authenticated users.
  */
 @Service
-public class 1JwtService {
+public class JwtService {
 
 	private final JwtEncoder jwtEncoder;
 
