@@ -11,6 +11,7 @@ import { MasterCatalog } from './features/master-catalog/master-catalog';
 import { Products } from './features/products/products';
 import { SalesHistory } from './features/sales-history/sales-history';
 import { Sell } from './features/sell/sell';
+import { Sellers } from './features/sellers/sellers';
 import { Shell } from './features/shell/shell';
 
 export const routes: Routes = [
@@ -26,6 +27,7 @@ export const routes: Routes = [
       { path: 'credit', component: Credit },
       { path: 'sales', component: SalesHistory },
       { path: 'bottles', component: Bottles },
+      { path: 'sellers', component: Sellers },
       {
         path: 'admin/catalog',
         component: MasterCatalog,

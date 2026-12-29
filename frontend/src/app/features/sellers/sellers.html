@@ -1,0 +1,176 @@
+<section class="sellers">
+  @if (selectedShopId() === null) {
+    <div class="card empty-card">
+      <p>Elegí una tienda para empezar.</p>
+    </div>
+  } @else if (!isOwner()) {
+    <div class="card empty-card">
+      <p>Solo el dueño puede gestionar vendedores.</p>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <h1 class="title">Vendedores</h1>
+      <button class="btn btn-primary" type="button" (click)="toggleCreate()">Nuevo vendedor</button>
+    </div>
+
+    @if (panelOpen()) {
+      <form class="card panel" [formGroup]="sellerForm" (ngSubmit)="submitSeller()" novalidate>
+        <h2 class="panel-title">Nuevo vendedor</h2>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="seller-phone">Teléfono</label>
+            <input
+              id="seller-phone"
+              type="text"
+              inputmode="tel"
+              autocomplete="off"
+              maxlength="12"
+              placeholder="Ej. 987654321"
+              formControlName="phone"
+              (input)="onPhoneInput($event)"
+            />
+            @if (sellerForm.controls.phone.touched && sellerForm.controls.phone.invalid) {
+              <span class="error-text">
+                @if (sellerForm.controls.phone.hasError('required')) {
+                  Ingresá el teléfono del vendedor.
+                } @else {
+                  Ingresá un teléfono válido: 9 dígitos, o +51 y 9 dígitos.
+                }
+              </span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="seller-name">Nombre completo</label>
+            <input id="seller-name" type="text" autocomplete="off" formControlName="fullName" />
+            @if (sellerForm.controls.fullName.touched && sellerForm.controls.fullName.invalid) {
+              <span class="error-text">Ingresá el nombre del vendedor.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="seller-email">Email (opcional)</label>
+            <input id="seller-email" type="email" autocomplete="off" formControlName="email" />
+            @if (sellerForm.controls.email.touched && sellerForm.controls.email.invalid) {
+              <span class="error-text">Ingresá un email válido.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label for="seller-password">Contraseña inicial</label>
+            <input
+              id="seller-password"
+              type="password"
+              autocomplete="new-password"
+              formControlName="password"
+            />
+            @if (sellerForm.controls.password.touched && sellerForm.controls.password.invalid) {
+              <span class="error-text">
+                @if (sellerForm.controls.password.hasError('minlength')) {
+                  La contraseña debe tener al menos 8 caracteres.
+                } @else {
+                  Ingresá una contraseña.
+                }
+              </span>
+            }
+          </div>
+        </div>
+
+        @if (formError()) {
+          <p class="error-text" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Crear vendedor' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="closeCreate()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (resetSuccess()) {
+      <div class="card success-banner" role="status">
+        <p class="success-text">{{ resetSuccess() }}</p>
+      </div>
+    }
+
+    @if (resetTarget(); as target) {
+      <form class="card panel" [formGroup]="resetForm" (ngSubmit)="submitReset()" novalidate>
+        <h2 class="panel-title">Cambiar contraseña</h2>
+        <p class="muted">{{ target.fullName }} · {{ target.phone }}</p>
+
+        <div class="field">
+          <label for="seller-reset-password">Nueva contraseña</label>
+          <input
+            id="seller-reset-password"
+            type="password"
+            autocomplete="new-password"
+            formControlName="password"
+          />
+          @if (
+            resetForm.controls.password.touched && resetForm.controls.password.invalid
+          ) {
+            <span class="error-text">
+              @if (resetForm.controls.password.hasError('minlength')) {
+                La contraseña debe tener al menos 8 caracteres.
+              } @else {
+                Ingresá una contraseña.
+              }
+            </span>
+          }
+        </div>
+
+        @if (resetError()) {
+          <p class="error-text" role="alert">{{ resetError() }}</p>
+        }
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="resetting()">
+            {{ resetting() ? 'Guardando...' : 'Guardar contraseña' }}
+          </button>
+          <button class="btn btn-ghost" type="button" (click)="closeReset()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (loading() && sellers().length === 0) {
+      <div class="card state-card" role="status">
+        <p class="muted">Cargando vendedores...</p>
+      </div>
+    } @else if (error()) {
+      <div class="card state-card error-card">
+        <p class="error-text" role="alert">{{ error() }}</p>
+        <button class="btn btn-ghost" type="button" (click)="reload()">Reintentar</button>
+      </div>
+    } @else if (sellers().length === 0) {
+      <div class="card state-card empty-card">
+        <p>Todavía no hay vendedores.</p>
+        <p class="muted">Usá «Nuevo vendedor» para crear el primero.</p>
+      </div>
+    } @else {
+      <ul class="sellers-list">
+        @for (seller of sellers(); track seller.id) {
+          <li class="card seller-card">
+            <div class="seller-header">
+              <h2 class="seller-name">{{ seller.fullName }}</h2>
+              @if (!seller.active) {
+                <span class="chip chip-inactive">Inactivo</span>
+              }
+            </div>
+            <p class="seller-phone">{{ seller.phone }}</p>
+            @if (seller.email) {
+              <p class="seller-email">{{ seller.email }}</p>
+            }
+            <div class="seller-actions">
+              <button class="btn btn-ghost" type="button" (click)="openReset(seller)">
+                Cambiar contraseña
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

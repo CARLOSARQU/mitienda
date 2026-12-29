@@ -116,6 +116,15 @@
             ariaCurrentWhenActive="page"
             >Botellas</a
           >
+          @if (selectedMembership()?.role === 'OWNER') {
+            <a
+              class="nav-link"
+              routerLink="/sellers"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              >Vendedores</a
+            >
+          }
         }
       }
     </div>

@@ -311,6 +311,34 @@
                   <option value="OTHER">Otro</option>
                 </select>
               </div>
+
+              @if (paymentMethod() === 'CASH') {
+                <div class="field">
+                  <label for="cash-received">Efectivo recibido (opcional)</label>
+                  <input
+                    id="cash-received"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="999999999"
+                    step="0.01"
+                    [value]="receivedValue()"
+                    (input)="onReceivedInput($event)"
+                  />
+                  @if (receivedAmountError(); as message) {
+                    <span class="error-text">{{ message }}</span>
+                  } @else {
+                    @let change = changeDue();
+                    @if (change !== null) {
+                      @if (change >= 0) {
+                        <p class="change-line" role="status">Vuelto: {{ change | soles }}</p>
+                      } @else {
+                        <p class="hint" role="status">Falta {{ abs(change) | soles }}</p>
+                      }
+                    }
+                  }
+                </div>
+              }
             } @else {
               <div class="field">
                 <label for="credit-customer">Cliente</label>

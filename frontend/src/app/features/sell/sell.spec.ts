@@ -761,4 +761,87 @@ describe('Sell', () => {
     expect(text()).toContain('El monto admite hasta 9 dígitos.');
     httpMock.expectNone(`${environment.apiUrl}/api/v1/shops/1/cash-sessions/3/close`);
   });
+
+  it('computes the change for cash payments and hides it for other payment methods', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    setInputValue('#cash-received', '10');
+    expect(text()).toContain('Vuelto: S/ 6.50');
+
+    setSelectValue('#payment-method', 'YAPE');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#cash-received')).toBeNull();
+    expect(text()).not.toContain('Vuelto');
+
+    setSelectValue('#payment-method', 'CASH');
+    expect(text()).toContain('Vuelto: S/ 6.50');
+  });
+
+  it('shows the missing amount when the cash received is below the total', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    setInputValue('#cash-received', '2');
+    expect(text()).toContain('Falta S/ 1.50');
+    expect(text()).not.toContain('Vuelto:');
+
+    expect(buttonByText('Registrar venta')!.disabled).toBe(false);
+  });
+
+  it('shows a message for a received amount over 9 digits without blocking the sale', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#cash-received',
+    );
+    expect(input?.max).toBe('999999999');
+
+    setInputValue('#cash-received', '1000000000');
+    expect(text()).toContain('El monto admite hasta 9 dígitos.');
+    expect(text()).not.toContain('Vuelto:');
+    expect(buttonByText('Registrar venta')!.disabled).toBe(false);
+  });
+
+  it('clears the received cash after a successful sale', () => {
+    createComponent();
+    flushShopLoad();
+    productButton('Coca Cola').click();
+    fixture.detectChanges();
+
+    setInputValue('#cash-received', '10');
+    expect(text()).toContain('Vuelto: S/ 6.50');
+
+    buttonByText('Registrar venta')!.click();
+    fixture.detectChanges();
+
+    const saleRequest = httpMock.expectOne(`${environment.apiUrl}/api/v1/shops/1/sales`);
+    expect(saleRequest.request.body).toEqual({
+      paymentType: 'CASH',
+      paymentMethod: 'CASH',
+      items: [{ productId: 1, quantity: 1 }],
+    });
+    saleRequest.flush({
+      id: 50,
+      total: 3.5,
+      paymentType: 'CASH',
+      paymentMethod: 'CASH',
+      cashSessionId: 3,
+      createdAt: '2026-01-01T10:00:00Z',
+      items: [],
+    } satisfies Sale);
+    httpMock
+      .expectOne(`${environment.apiUrl}/api/v1/shops/1/cash-sessions/current`)
+      .flush(openSession);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.receivedAmount()).toBeNull();
+    expect(text()).not.toContain('Vuelto:');
+  });
 });

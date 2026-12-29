@@ -90,6 +90,7 @@ export class Sell {
   readonly paymentType = signal<PaymentType>('CASH');
   readonly paymentMethod = signal<PaymentMethod>('CASH');
   readonly customerId = signal<number | null>(null);
+  readonly receivedAmount = signal<number | null>(null);
 
   readonly submitting = signal(false);
   readonly saleError = signal<string | null>(null);
@@ -172,6 +173,38 @@ export class Sell {
       !this.requiresOpenCashSession() &&
       !this.missingCreditCustomer(),
   );
+
+  readonly isCashPayment = computed(
+    () => this.paymentType() === 'CASH' && this.paymentMethod() === 'CASH',
+  );
+
+  readonly receivedAmountError = computed(() => {
+    if (!this.isCashPayment()) {
+      return null;
+    }
+    const received = this.receivedAmount();
+    if (received === null || !Number.isFinite(received)) {
+      return null;
+    }
+    if (received < 0) {
+      return 'Ingresá un monto válido.';
+    }
+    if (exceedsNineDigits(received)) {
+      return MAX_NINE_DIGIT_MESSAGE;
+    }
+    return null;
+  });
+
+  readonly changeDue = computed(() => {
+    if (!this.isCashPayment() || this.receivedAmountError() !== null) {
+      return null;
+    }
+    const received = this.receivedAmount();
+    if (received === null) {
+      return null;
+    }
+    return roundTwo(received - this.total());
+  });
 
   constructor() {
     combineLatest([
@@ -345,6 +378,25 @@ export class Sell {
     return lineSubtotal(item);
   }
 
+  onReceivedInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value.trim();
+    if (raw === '') {
+      this.receivedAmount.set(null);
+      return;
+    }
+    const received = Number(raw);
+    this.receivedAmount.set(Number.isFinite(received) ? received : null);
+  }
+
+  receivedValue(): number | string {
+    const received = this.receivedAmount();
+    return received === null ? '' : received;
+  }
+
+  abs(value: number): number {
+    return Math.abs(value);
+  }
+
   setPaymentType(type: PaymentType): void {
     this.paymentType.set(type);
     this.saleError.set(null);
@@ -434,6 +486,7 @@ export class Sell {
         this.submitting.set(false);
         this.lastSale.set(sale);
         this.cart.set([]);
+        this.receivedAmount.set(null);
         if (this.usesCashDrawer()) {
           this.sales.getCurrentCashSession(shopId).subscribe({
             next: (session) => this.cashSession.set(session),
@@ -557,6 +610,7 @@ export class Sell {
     this.paymentType.set('CASH');
     this.paymentMethod.set('CASH');
     this.customerId.set(null);
+    this.receivedAmount.set(null);
     this.submitting.set(false);
     this.saleError.set(null);
     this.lastSale.set(null);
