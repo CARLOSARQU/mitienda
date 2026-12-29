@@ -1,7 +1,10 @@
 <div class="shell">
   <header class="shell-header">
     <div class="shell-header-inner">
-      <a class="brand" routerLink="/">MiTienda</a>
+      <a class="brand" routerLink="/">
+        <img class="brand-mark" src="logo.svg" alt="" width="34" height="34" />
+        <span>MiTienda</span>
+      </a>
       <div class="session">
         @if (user(); as currentUser) {
           <span class="user-phone">{{ currentUser.phone }}</span>
